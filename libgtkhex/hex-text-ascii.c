@@ -444,27 +444,9 @@ render_highlights__marks (HexTextAscii *self, GtkSnapshot *snapshot, int line_nu
 }
 
 static void
-render_highlights__auto_highlights (HexTextAscii *self, GtkSnapshot *snapshot, int line_num, PangoLayout *layout)
+render_highlights__auto_highlights (HexTextAscii *self, GtkSnapshot *snapshot, int disp_line_num, PangoLayout *layout)
 {
-	GListModel *auto_highlights = hex_view_get_auto_highlights (HEX_VIEW(self));
-
-	if (! auto_highlights)
-		return;
-
-	for (guint i = 0; i < g_list_model_get_n_items (auto_highlights); ++i)
-	{
-		g_autoptr(HexAutoHighlight) auto_highlight = g_list_model_get_item (auto_highlights, i);
-		GListModel *highlights = hex_auto_highlight_get_highlights (auto_highlight);
-
-		for (guint j = 0; j < g_list_model_get_n_items (highlights); ++j)
-		{
-			g_autoptr(HexHighlight) highlight = g_list_model_get_item (highlights, j);
-			// TEST
-			GdkRGBA color = {1.0, 1.0, 0.5, 0.75};
-
-			render_single_highlight (self, snapshot, line_num, layout, highlight, &color);
-		}
-	}
+	hex_text_common_render_auto_highlights (HEX_TEXT_EDITABLE(self), snapshot, disp_line_num, layout, (HexTextCommonHighlightRenderFunc) render_single_highlight);
 }
 
 static void	

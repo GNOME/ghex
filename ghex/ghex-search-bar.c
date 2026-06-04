@@ -1,5 +1,6 @@
 #include "ghex-search-bar.h"
 
+#include "hex-highlight-list.h"
 #include "hex-highlight-private.h"
 #include "hex-auto-highlight-private.h"
 #include "libgtkhex-enums.h"
@@ -7,9 +8,15 @@
 
 #include "config.h"
 
+/* time (in ms) that we wait before processing a typeahead search query. */
+
+#define TYPEAHEAD_DELAY_TIME	500
+
 enum
 {
 	PROP_AUTO_HIGHLIGHT = 1,
+	PROP_SELECTED_HIGHLIGHT,
+	PROP_WRAPAROUND,
 	PROP_REPLACE_MODE,
 	PROP_REGEX_ENABLED,
 	PROP_IGNORE_CASE,
@@ -24,12 +31,17 @@ struct _GHexSearchBar
 	GHexPane parent_instance;
 
 	HexAutoHighlight *auto_highlight;
-	GCancellable *cancellable;
+	guint selected_highlight;
+
+	gboolean wraparound;
+
 	gboolean replace_mode;
 
 	gboolean regex_enabled;
 	gboolean ignore_case;
 	HexSearchFlags search_flags;
+
+	guint search_entry_refresh_timeout_id;
 
 	/* From template: */
 
@@ -47,11 +59,16 @@ struct _GHexSearchBar
 
 G_DEFINE_FINAL_TYPE (GHexSearchBar, ghex_search_bar, GHEX_TYPE_PANE)
 
+static void _ghex_search_bar_set_auto_highlight (GHexSearchBar *self, HexAutoHighlight *auto_highlight);
+
 static void
 auto_highlight_search_progress_update_cb (GHexSearchBar *self, double progress, HexAutoHighlight *auto_highlight)
 {
 	g_assert (GHEX_IS_SEARCH_BAR (self));
 	g_assert (HEX_IS_AUTO_HIGHLIGHT (auto_highlight));
+
+	if (auto_highlight != self->auto_highlight)
+		return;
 
 	gtk_widget_set_sensitive (GTK_WIDGET(self->search_progress_cancel_button), TRUE);
 	gtk_revealer_set_reveal_child (self->search_progress_revealer, TRUE);
@@ -64,96 +81,97 @@ auto_highlight_refresh_complete_cb (GHexSearchBar *self, HexAutoHighlight *auto_
 	g_assert (GHEX_IS_SEARCH_BAR (self));
 	g_assert (HEX_IS_AUTO_HIGHLIGHT (auto_highlight));
 
+	if (auto_highlight != self->auto_highlight)
+		return;
+
 	gtk_widget_set_sensitive (GTK_WIDGET(self->search_progress_cancel_button), FALSE);
 	gtk_revealer_set_reveal_child (self->search_progress_revealer, FALSE);
 	gtk_progress_bar_set_fraction (self->search_progress_bar, 0.0);
-}
 
-/* follows prototype of HexView::found-highlight */
-
-static void
-refresh_num_matches_label (GHexSearchBar *self, HexHighlight *hl G_GNUC_UNUSED, guint index, HexView *view G_GNUC_UNUSED)
-{
-	GListModel *highlights = NULL;
-	g_autofree char *label = NULL;
-
-	g_assert (GHEX_IS_SEARCH_BAR (self));
-
-	if (self->auto_highlight)
-		highlights = hex_auto_highlight_get_highlights (self->auto_highlight);
-
-	if (highlights)
-	{
-		guint n_highlights = g_list_model_get_n_items (highlights);
-
-		label = g_strdup_printf (_("%u of %u"), index + 1, n_highlights);
-	}
-
-	gtk_label_set_label (self->num_matches_label, label);
+	ghex_search_bar_set_selected_highlight (self, 0);
 }
 
 static void
-num_matches_changed_cb (GHexSearchBar *self)
+_ghex_search_bar_cancel_query (GHexSearchBar *self)
 {
-	HexView *view = NULL;
-	GListModel *highlights = NULL;
-
 	g_assert (GHEX_IS_SEARCH_BAR (self));
 
-	if (!self->auto_highlight) return;
+	_ghex_search_bar_set_auto_highlight (self, NULL);
+}
 
-	view = ghex_pane_get_hex (GHEX_PANE(self));
-	if (!view) return;
+static void
+auto_highlight_cancellable_cancelled_cb (GCancellable *cancellable, GHexSearchBar *self)
+{
+	g_assert (G_IS_CANCELLABLE (cancellable));
+	g_assert (GHEX_IS_SEARCH_BAR (self));
 
-	highlights = hex_auto_highlight_get_highlights (self->auto_highlight);
-	if (!highlights) return;
-
-	/* Will emit found-highlight, causing the num_matches_label to get
-	 * refreshed for the current cursor pos
+	/* This looks like it may be semi-recursive since it calls
+	 * _set_auto_highlight where the signal was connected, but that code path
+	 * will not be reached since we're clearing the auto_highlight and it will
+	 * be only passed as NULL.
 	 */
-	hex_view_find_next_highlight (view, highlights, NULL);
+	_ghex_search_bar_cancel_query (self);
 }
 
 static void
-found_highlight_cb (GHexSearchBar *self, HexHighlight *highlight, guint index, HexView *view)
+auto_highlight_notify_cancellable_cb (GHexSearchBar *self, GParamSpec *pspec G_GNUC_UNUSED, HexAutoHighlight *auto_highlight)
 {
+	GCancellable *cancellable;
+
 	g_assert (GHEX_IS_SEARCH_BAR (self));
-	g_assert (HEX_IS_HIGHLIGHT (highlight));
-	g_assert (HEX_IS_VIEW (view));
+	g_assert (HEX_IS_AUTO_HIGHLIGHT (auto_highlight));
+
+	/* Sometimes the auto_highlight cancellable will cancel itself
+	 * other than when it is destroyed - eg, when the search times out.
+	 * If that happens, we want to cancel and clear our search object.
+	 */
+	cancellable = hex_auto_highlight_get_cancellable (auto_highlight);
+
+	if (cancellable)
+		g_cancellable_connect (cancellable, G_CALLBACK(auto_highlight_cancellable_cancelled_cb), g_object_ref (self), g_object_unref);
 }
 
 /* transfer none */
 static void
 _ghex_search_bar_set_auto_highlight (GHexSearchBar *self, HexAutoHighlight *auto_highlight)
 {
-	HexView *substantive_view;
+	HexView *substantive_view = NULL;
+	HexAutoHighlight *old_auto_highlight = NULL;
 
 	g_return_if_fail (GHEX_IS_SEARCH_BAR (self));
 	g_return_if_fail (auto_highlight == NULL || HEX_IS_AUTO_HIGHLIGHT (auto_highlight));
 
+	if (auto_highlight == self->auto_highlight)
+		return;
+
+	ghex_search_bar_set_selected_highlight (self, 0);
+
+	/* self->auto_highlight needs to be cleared right at the beginning, because
+	 * otherwise the semi-recursive nature of this function won't work.
+	 */
+	if (self->auto_highlight)
+		old_auto_highlight = g_steal_pointer (&self->auto_highlight);
+
 	substantive_view = ghex_pane_get_hex (GHEX_PANE(self));
 	g_return_if_fail (HEX_IS_VIEW (substantive_view));
 
-	refresh_num_matches_label (self, NULL, 0, NULL);
+	if (old_auto_highlight)
+		hex_view_remove_auto_highlight (substantive_view, old_auto_highlight);
 
-	if (self->auto_highlight)
-		hex_view_remove_auto_highlight (substantive_view, self->auto_highlight);
+	g_clear_object (&old_auto_highlight);
 
-	if (g_set_object (&self->auto_highlight, auto_highlight))
-	{
-		if (auto_highlight)
-		{
-			g_signal_connect_object (auto_highlight, "search-progress-update", G_CALLBACK(auto_highlight_search_progress_update_cb), self, G_CONNECT_SWAPPED);
-			g_signal_connect_object (auto_highlight, "refresh-complete", G_CALLBACK(auto_highlight_refresh_complete_cb), self, G_CONNECT_SWAPPED);
-			g_signal_connect_object (auto_highlight, "highlights-changed", G_CALLBACK(num_matches_changed_cb), self, G_CONNECT_SWAPPED);
+	if (auto_highlight)
+		self->auto_highlight = g_object_ref (g_steal_pointer (&auto_highlight));
+	else
+		return;
 
-			g_signal_connect_object (substantive_view, "found-highlight", G_CALLBACK(refresh_num_matches_label), self, G_CONNECT_SWAPPED);
+	g_signal_connect_object (self->auto_highlight, "search-progress-update", G_CALLBACK(auto_highlight_search_progress_update_cb), self, G_CONNECT_SWAPPED);
+	g_signal_connect_object (self->auto_highlight, "refresh-complete", G_CALLBACK(auto_highlight_refresh_complete_cb), self, G_CONNECT_SWAPPED);
+	g_signal_connect_object (self->auto_highlight, "notify::cancellable", G_CALLBACK(auto_highlight_notify_cancellable_cb), self, G_CONNECT_SWAPPED);
 
-			hex_view_insert_auto_highlight (substantive_view, self->auto_highlight);
-		}
+	hex_view_insert_auto_highlight (substantive_view, self->auto_highlight);
 
-		g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_AUTO_HIGHLIGHT]);
-	}
+	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_AUTO_HIGHLIGHT]);
 }
 
 /* transfer none */
@@ -189,6 +207,24 @@ ghex_search_bar_get_replace_mode (GHexSearchBar *self)
 	g_return_val_if_fail (GHEX_IS_SEARCH_BAR (self), FALSE);
 
 	return self->replace_mode;
+}
+
+void
+ghex_search_bar_set_wraparound (GHexSearchBar *self, gboolean wraparound)
+{
+	g_return_if_fail (GHEX_IS_SEARCH_BAR (self));
+
+	self->wraparound = wraparound;
+
+	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_WRAPAROUND]);
+}
+
+gboolean
+ghex_search_bar_get_wraparound (GHexSearchBar *self)
+{
+	g_return_val_if_fail (GHEX_IS_SEARCH_BAR (self), TRUE);
+
+	return self->wraparound;
 }
 
 static void
@@ -232,6 +268,29 @@ _ghex_search_bar_refresh_query (GHexSearchBar *self)
 	auto_highlight = hex_auto_highlight_new (substantive_doc, search_info);
 
 	_ghex_search_bar_set_auto_highlight (self, auto_highlight);
+}
+
+static gboolean
+refresh_search_query_source_func (gpointer data)
+{
+	GHexSearchBar *self = data;
+
+	g_assert (GHEX_IS_SEARCH_BAR (self));
+
+	_ghex_search_bar_refresh_query (self);
+
+	self->search_entry_refresh_timeout_id = 0;
+	return G_SOURCE_REMOVE;
+}
+
+static void
+search_entry_doc_changed_cb (GHexSearchBar *self)
+{
+	g_assert (GHEX_IS_SEARCH_BAR (self));
+
+	g_clear_handle_id (&self->search_entry_refresh_timeout_id, g_source_remove);
+
+	self->search_entry_refresh_timeout_id = g_timeout_add_full (G_PRIORITY_LOW, TYPEAHEAD_DELAY_TIME, refresh_search_query_source_func, g_object_ref (self), g_object_unref);
 }
 
 static void
@@ -296,6 +355,73 @@ _ghex_search_bar_get_search_flags (GHexSearchBar *self)
 	return self->search_flags;
 }
 
+void
+ghex_search_bar_set_selected_highlight (GHexSearchBar *self, guint selected_highlight)
+{
+	g_autofree char *label = NULL;
+
+	g_return_if_fail (GHEX_IS_SEARCH_BAR (self));
+
+	if (self->auto_highlight == NULL)
+	{
+		if G_UNLIKELY (selected_highlight != 0)
+		{
+			g_warning ("%s: %s %p has no auto_highlight set, so the only valid value for selected_highlight is 0; setting selected_highlight to 0.", __func__, G_OBJECT_TYPE_NAME (self), self);
+		}
+
+		self->selected_highlight = 0;
+	}
+	else
+	{
+		HexHighlightList *hl_list = hex_auto_highlight_get_highlights (self->auto_highlight);
+
+		if (hl_list)
+		{
+			guint n_highlights = g_list_model_get_n_items (G_LIST_MODEL(hl_list));
+
+			self->selected_highlight = MIN (selected_highlight, n_highlights);
+
+			if (self->selected_highlight == 0)
+			{
+				/* Translators: This is the number of total search results. */
+				label = g_strdup_printf (_("%u matches"), n_highlights);
+			}
+			else
+			{
+				HexView *view;
+				g_autoptr(HexHighlight) highlight = NULL;
+
+				highlight = g_list_model_get_item (G_LIST_MODEL(hl_list), self->selected_highlight - 1);
+
+				view = ghex_pane_get_hex (GHEX_PANE(self));
+				if (view)
+				{
+					HexSelection *selection = hex_view_get_selection (view);
+
+					hex_selection_collapse (selection, highlight->start_offset);
+				}
+
+				/* Translators: This is the selected search result out of the
+				 * number of total search results.
+				*/
+				label = g_strdup_printf (_("%u of %u"), self->selected_highlight, n_highlights);
+			}
+		}
+	}
+
+	gtk_label_set_label (self->num_matches_label, label);
+
+	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_SELECTED_HIGHLIGHT]);
+}
+
+guint
+ghex_search_bar_get_selected_highlight (GHexSearchBar *self)
+{
+	g_return_val_if_fail (GHEX_IS_SEARCH_BAR (self), 0);
+
+	return self->selected_highlight;
+}
+
 static void
 ghex_search_bar_set_property (GObject *object,
 		guint property_id,
@@ -306,6 +432,14 @@ ghex_search_bar_set_property (GObject *object,
 
 	switch (property_id)
 	{
+		case PROP_SELECTED_HIGHLIGHT:
+			ghex_search_bar_set_selected_highlight (self, g_value_get_uint (value));
+			break;
+
+		case PROP_WRAPAROUND:
+			ghex_search_bar_set_wraparound (self, g_value_get_boolean (value));
+			break;
+
 		case PROP_REPLACE_MODE:
 			ghex_search_bar_set_replace_mode (self, g_value_get_boolean (value));
 			break;
@@ -338,6 +472,14 @@ ghex_search_bar_get_property (GObject *object,
 			g_value_set_object (value, ghex_search_bar_get_auto_highlight (self));
 			break;
 
+		case PROP_SELECTED_HIGHLIGHT:
+			g_value_set_uint (value, ghex_search_bar_get_selected_highlight (self));
+			break;
+
+		case PROP_WRAPAROUND:
+			g_value_set_boolean (value, ghex_search_bar_get_wraparound (self));
+			break;
+
 		case PROP_REPLACE_MODE:
 			g_value_set_boolean (value, ghex_search_bar_get_replace_mode (self));
 			break;
@@ -365,23 +507,42 @@ next_match_action (GSimpleAction *action, GVariant *parameter, gpointer user_dat
 {
 	GHexSearchBar *self = GHEX_SEARCH_BAR(user_data);
 	HexView *view = ghex_pane_get_hex (GHEX_PANE(self));
+	HexHighlightList *hl_list;
+	guint n_highlights;
 
-	if (!view)
+	if (!self->auto_highlight || !view)
 		return;
 
-	g_assert (HEX_IS_AUTO_HIGHLIGHT (self->auto_highlight));
+	hl_list = hex_auto_highlight_get_highlights (self->auto_highlight);
+	n_highlights = g_list_model_get_n_items (G_LIST_MODEL(hl_list));
 
+	if (n_highlights != 0)
 	{
-		HexDocument *document = hex_view_get_document (view);
-		GListModel *highlights = hex_auto_highlight_get_highlights (self->auto_highlight);
-		HexSelection *selection = hex_view_get_selection (view);
-		const gint64 cursor_pos = hex_selection_get_cursor_pos (selection);
-		HexHighlight *next_highlight = NULL;
+		guint next_highlight_num = 0;
 
-		next_highlight = hex_view_find_next_highlight (view, highlights, NULL);
+		if (self->selected_highlight)
+		{
+			if (self->wraparound)
+			{
+				next_highlight_num = self->selected_highlight + 1;
 
-		if (next_highlight)
-			hex_selection_collapse (selection, next_highlight->start_offset);
+				if (next_highlight_num > n_highlights)
+					next_highlight_num = 1;
+			}
+			else
+			{
+				next_highlight_num = CLAMP (self->selected_highlight + 1, 1, n_highlights);
+			}
+		}
+		else
+		{
+			guint next_highlight_idx;
+
+			if (hex_view_find_next_highlight (view, hl_list, &next_highlight_idx))
+				next_highlight_num = next_highlight_idx + 1;
+		}
+
+		ghex_search_bar_set_selected_highlight (self, next_highlight_num);
 	}
 }
 
@@ -390,23 +551,42 @@ prev_match_action (GSimpleAction *action, GVariant *parameter, gpointer user_dat
 {
 	GHexSearchBar *self = GHEX_SEARCH_BAR(user_data);
 	HexView *view = ghex_pane_get_hex (GHEX_PANE(self));
+	HexHighlightList *hl_list;
+	guint n_highlights;
 
-	if (!view)
+	if (!self->auto_highlight || !view)
 		return;
 
-	g_assert (HEX_IS_AUTO_HIGHLIGHT (self->auto_highlight));
+	hl_list = hex_auto_highlight_get_highlights (self->auto_highlight);
+	n_highlights = g_list_model_get_n_items (G_LIST_MODEL(hl_list));
 
+	if (n_highlights != 0)
 	{
-		HexDocument *document = hex_view_get_document (view);
-		GListModel *highlights = hex_auto_highlight_get_highlights (self->auto_highlight);
-		HexSelection *selection = hex_view_get_selection (view);
-		const gint64 cursor_pos = hex_selection_get_cursor_pos (selection);
-		HexHighlight *prev_highlight = NULL;
+		guint prev_highlight_num = 0;
 
-		prev_highlight = hex_view_find_prev_highlight (view, highlights, NULL);
+		if (self->selected_highlight)
+		{
+			if (self->wraparound)
+			{
+				if (self->selected_highlight == 1)
+					prev_highlight_num = n_highlights;
+				else
+					prev_highlight_num = self->selected_highlight - 1;
+			}
+			else
+			{
+				prev_highlight_num = CLAMP (self->selected_highlight - 1, 1, n_highlights);
+			}
+		}
+		else
+		{
+			guint prev_highlight_idx;
 
-		if (prev_highlight)
-			hex_selection_collapse (selection, prev_highlight->start_offset);
+			if (hex_view_find_prev_highlight (view, hl_list, &prev_highlight_idx))
+				prev_highlight_num = prev_highlight_idx + 1;
+		}
+
+		ghex_search_bar_set_selected_highlight (self, prev_highlight_num);
 	}
 }
 
@@ -420,14 +600,6 @@ clear_matches_action (GSimpleAction *action, GVariant *parameter, gpointer user_
 		return;
 
 	hex_view_clear_auto_highlights (view);
-}
-
-static void
-_ghex_search_bar_cancel_query (GHexSearchBar *self)
-{
-	g_assert (GHEX_IS_SEARCH_BAR (self));
-
-	_ghex_search_bar_set_auto_highlight (self, NULL);
 }
 
 static void
@@ -447,11 +619,9 @@ ghex_search_bar_init (GHexSearchBar *self)
 
 	gtk_widget_init_template (GTK_WIDGET(self));
 
-	self->cancellable = g_cancellable_new ();
-
 	search_entry_doc = hex_view_get_document (self->search_entry);
 
-	g_signal_connect_object (search_entry_doc, "document-changed", G_CALLBACK(_ghex_search_bar_refresh_query), self, G_CONNECT_SWAPPED);
+	g_signal_connect_object (search_entry_doc, "document-changed", G_CALLBACK(search_entry_doc_changed_cb), self, G_CONNECT_SWAPPED);
 
 	// FIXME - WRONG - switching back and forth between tabs causes a refresh. Need a better heuristic
 	g_signal_connect_object (self, "map", G_CALLBACK(_ghex_search_bar_refresh_query), self, G_CONNECT_SWAPPED);
@@ -489,8 +659,7 @@ ghex_search_bar_dispose (GObject *object)
 
 	gtk_widget_dispose_template (GTK_WIDGET(self), GHEX_TYPE_SEARCH_BAR);
 
-	g_cancellable_cancel (self->cancellable);
-	g_clear_object (&self->cancellable);
+	g_clear_handle_id (&self->search_entry_refresh_timeout_id, g_source_remove);
 
 	g_clear_object (&self->auto_highlight);
 
@@ -522,6 +691,14 @@ ghex_search_bar_class_init (GHexSearchBarClass *klass)
 	properties[PROP_AUTO_HIGHLIGHT] = g_param_spec_object ("auto-highlight", NULL, NULL,
 			HEX_TYPE_AUTO_HIGHLIGHT,
 			default_flags | G_PARAM_READABLE);
+
+	properties[PROP_SELECTED_HIGHLIGHT] = g_param_spec_uint ("selected-highlight", NULL, NULL,
+			0, UINT_MAX, 0,
+			default_flags | G_PARAM_READWRITE);
+
+	properties[PROP_WRAPAROUND] = g_param_spec_boolean ("wraparound", NULL, NULL,
+			TRUE,
+			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
 
 	properties[PROP_REPLACE_MODE] = g_param_spec_boolean ("replace-mode", NULL, NULL,
 			FALSE,
