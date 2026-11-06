@@ -59,6 +59,9 @@ vim: ts=2 sw=2 expandtab
                     <property name="hexpand">true</property>
                     <property name="child">
                       <object class="HexWidget" id="hex">
+                        <style>
+                          <class name="editor" />
+                        </style>
                         <property name="sensitive" bind-source="search_bar" bind-property="busy" bind-flags="invert-boolean" />
                       </object>
                     </property>
