@@ -520,6 +520,8 @@ ghex_view_container_class_init (GHexViewContainerClass *klass)
 
 	widget_class->grab_focus = ghex_view_container_grab_focus;
 
+	gtk_widget_class_set_css_name (widget_class, "viewcontainer");
+
 	properties[PROP_HEX] = g_param_spec_object ("hex", NULL, NULL,
 			HEX_TYPE_VIEW,
 			default_flags | G_PARAM_READABLE);
