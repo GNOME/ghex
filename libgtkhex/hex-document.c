@@ -90,7 +90,128 @@ static GParamSpec *properties[N_PROPERTIES];
 
 /* <HexChangeData> */
 
+enum
+{
+	CD_PROP_0,
+	CD_PROP_START_OFFSET,
+	CD_PROP_END_OFFSET,
+	CD_PROP_REP_LEN,
+	CD_PROP_LOWER_NIBBLE,
+	CD_PROP_INSERT,
+	CD_PROP_CHANGE_TYPE,
+	CD_PROP_STRING,
+	CD_PROP_BYTE,
+	CD_PROP_EXTERNAL_FILE_CHANGE,
+	CD_N_PROPERTIES
+};
+
+static GParamSpec *cd_properties[CD_N_PROPERTIES];
+
 G_DEFINE_FINAL_TYPE (HexChangeData, hex_change_data, G_TYPE_OBJECT)
+
+static void
+hex_change_data_set_property (GObject *object,
+		guint property_id,
+		const GValue *value,
+		GParamSpec *pspec)
+{
+	HexChangeData *self = HEX_CHANGE_DATA(object);
+
+	switch (property_id)
+	{
+		case CD_PROP_START_OFFSET:
+			self->start = g_value_get_int64 (value);
+			break;
+
+		case CD_PROP_END_OFFSET:
+			self->end = g_value_get_int64 (value);
+			break;
+
+		case CD_PROP_REP_LEN:
+			self->rep_len = g_value_get_ulong (value);
+			break;
+
+		case CD_PROP_LOWER_NIBBLE:
+			self->lower_nibble = g_value_get_boolean (value);
+			break;
+
+		case CD_PROP_INSERT:
+			self->insert = g_value_get_boolean (value);
+			break;
+
+		case CD_PROP_CHANGE_TYPE:
+			self->type = g_value_get_enum (value);
+			break;
+
+		case CD_PROP_STRING:
+			self->v_string = g_value_get_pointer (value);
+			break;
+
+		case CD_PROP_BYTE:
+			self->v_byte = g_value_get_uchar (value);
+			break;
+
+		case CD_PROP_EXTERNAL_FILE_CHANGE:
+			self->external_file_change = g_value_get_boolean (value);
+			break;
+
+		default:
+			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
+			break;
+	}
+}
+
+static void
+hex_change_data_get_property (GObject *object,
+		guint property_id,
+		GValue *value,
+		GParamSpec *pspec)
+{
+	HexChangeData *self = HEX_CHANGE_DATA(object);
+
+	switch (property_id)
+	{
+		case CD_PROP_START_OFFSET:
+			g_value_set_int64 (value, hex_change_data_get_start_offset (self));
+			break;
+
+		case CD_PROP_END_OFFSET:
+			g_value_set_int64 (value, hex_change_data_get_end_offset (self));
+			break;
+
+		case CD_PROP_REP_LEN:
+			g_value_set_ulong (value, hex_change_data_get_rep_len (self));
+			break;
+
+		case CD_PROP_LOWER_NIBBLE:
+			g_value_set_boolean (value, hex_change_data_get_lower_nibble (self));
+			break;
+
+		case CD_PROP_INSERT:
+			g_value_set_boolean (value, hex_change_data_get_insert (self));
+			break;
+
+		case CD_PROP_CHANGE_TYPE:
+			g_value_set_enum (value, hex_change_data_get_change_type (self));
+			break;
+
+		case CD_PROP_STRING:
+			g_value_set_pointer (value, hex_change_data_get_string (self));
+			break;
+
+		case CD_PROP_BYTE:
+			g_value_set_uchar (value, hex_change_data_get_byte (self));
+			break;
+
+		case CD_PROP_EXTERNAL_FILE_CHANGE:
+			g_value_set_boolean (value, hex_change_data_get_external_file_change (self));
+			break;
+
+		default:
+			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
+			break;
+	}
+}
 
 static void
 hex_change_data_init (HexChangeData *data)
@@ -109,8 +230,49 @@ static void
 hex_change_data_class_init (HexChangeDataClass *klass)
 {
 	GObjectClass *object_class = G_OBJECT_CLASS(klass);
+	GParamFlags default_flags = G_PARAM_STATIC_STRINGS | G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY;
 
 	object_class->finalize = hex_change_data_finalize;
+	object_class->set_property = hex_change_data_set_property;
+	object_class->get_property = hex_change_data_get_property;
+
+	cd_properties[CD_PROP_START_OFFSET] = g_param_spec_int64 ("start-offset", NULL, NULL,
+			0, INT64_MAX, 0,
+			default_flags);
+
+	cd_properties[CD_PROP_END_OFFSET] = g_param_spec_int64 ("end-offset", NULL, NULL,
+			0, INT64_MAX, 0,
+			default_flags);
+
+	cd_properties[CD_PROP_REP_LEN] = g_param_spec_ulong ("rep-len", NULL, NULL,
+			0, ULONG_MAX, 0,
+			default_flags);
+
+	cd_properties[CD_PROP_LOWER_NIBBLE] = g_param_spec_boolean ("lower-nibble", NULL, NULL,
+			FALSE,
+			default_flags);
+
+	cd_properties[CD_PROP_INSERT] = g_param_spec_boolean ("insert", NULL, NULL,
+			FALSE,
+			default_flags);
+
+	cd_properties[CD_PROP_CHANGE_TYPE] = g_param_spec_enum ("change-type", NULL, NULL,
+			HEX_TYPE_CHANGE_TYPE,
+			HEX_CHANGE_STRING,
+			default_flags);
+
+	cd_properties[CD_PROP_STRING] = g_param_spec_pointer ("string", NULL, NULL,
+			default_flags);
+
+	cd_properties[CD_PROP_BYTE] = g_param_spec_uchar ("byte", NULL, NULL,
+			0, UCHAR_MAX, 0,
+			default_flags);
+
+	cd_properties[CD_PROP_EXTERNAL_FILE_CHANGE] = g_param_spec_boolean ("external-file-change", NULL, NULL,
+			FALSE,
+			default_flags);
+
+	g_object_class_install_properties (object_class, CD_N_PROPERTIES, cd_properties);
 }
 
 gint64
@@ -129,15 +291,61 @@ hex_change_data_get_end_offset (HexChangeData *data)
 	return data->end;
 }
 
-gboolean
-hex_change_data_get_external_file_change (HexChangeData *data)
+size_t
+hex_change_data_get_rep_len (HexChangeData *data)
 {
 	g_return_val_if_fail (HEX_IS_CHANGE_DATA (data), 0);
 
-	return data->external_file_change;
+	return data->rep_len;
 }
 
-// FIXME/TODO - more accessor functions? Let's let this cook for a bit and see where we want to go with this concept.
+gboolean
+hex_change_data_get_lower_nibble (HexChangeData *data)
+{
+	g_return_val_if_fail (HEX_IS_CHANGE_DATA (data), FALSE);
+
+	return data->lower_nibble;
+}
+
+gboolean
+hex_change_data_get_insert (HexChangeData *data)
+{
+	g_return_val_if_fail (HEX_IS_CHANGE_DATA (data), FALSE);
+
+	return data->insert;
+}
+
+HexChangeType
+hex_change_data_get_change_type (HexChangeData *data)
+{
+	g_return_val_if_fail (HEX_IS_CHANGE_DATA (data), HEX_CHANGE_STRING);
+
+	return data->type;
+}
+
+const char *
+hex_change_data_get_string (HexChangeData *data)
+{
+	g_return_val_if_fail (HEX_IS_CHANGE_DATA (data), NULL);
+
+	return data->v_string;
+}
+
+guchar
+hex_change_data_get_byte (HexChangeData *data)
+{
+	g_return_val_if_fail (HEX_IS_CHANGE_DATA (data), 0);
+
+	return data->v_byte;
+}
+
+gboolean
+hex_change_data_get_external_file_change (HexChangeData *data)
+{
+	g_return_val_if_fail (HEX_IS_CHANGE_DATA (data), FALSE);
+
+	return data->external_file_change;
+}
 
 /* </HexChangeData> */
 
@@ -337,8 +545,9 @@ monitor_file_changed_cb (HexDocument *doc,
 
 		_hex_document_set_changed (doc, TRUE);
 
-		change_data = g_object_new (HEX_TYPE_CHANGE_DATA, NULL);
-		change_data->external_file_change = TRUE;
+		change_data = g_object_new (HEX_TYPE_CHANGE_DATA,
+				"external-file-change", TRUE,
+				NULL);
 
 		hex_document_changed (doc, change_data, FALSE);
 	}
@@ -1162,7 +1371,7 @@ hex_document_write_to_file_async (HexDocument *doc,
 /**
  * hex_document_changed:
  * @doc: a [class@Hex.Document] object
- * @change_data: pointer to a [struct@Hex.ChangeData] structure
+ * @change_data: pointer to a [struct@Hex.ChangeData] object
  * @undoable: whether the operation is undoable
  *
  * Convenience method to emit the [signal@Hex.Document::document-changed]

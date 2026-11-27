@@ -32,7 +32,7 @@ struct _HexChangeData
 	gboolean insert;
 	HexChangeType type;
 	char *v_string;
-	char v_byte;
+	guchar v_byte;
 	gboolean external_file_change;
 };
 
