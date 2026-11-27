@@ -68,6 +68,12 @@ G_DECLARE_FINAL_TYPE (HexChangeData, hex_change_data, HEX, CHANGE_DATA, GObject)
 
 gint64 hex_change_data_get_start_offset (HexChangeData *data);
 gint64 hex_change_data_get_end_offset (HexChangeData *data);
+size_t hex_change_data_get_rep_len (HexChangeData *data);
+gboolean hex_change_data_get_lower_nibble (HexChangeData *data);
+gboolean hex_change_data_get_insert (HexChangeData *data);
+HexChangeType hex_change_data_get_change_type (HexChangeData *data);
+const char * hex_change_data_get_string (HexChangeData *data);
+guchar hex_change_data_get_byte (HexChangeData *data);
 gboolean hex_change_data_get_external_file_change (HexChangeData *data);
 
 HexDocument	*hex_document_new (void);
