@@ -7,9 +7,7 @@
 /*
  * @found: whether the string was found
  * @start: start offset of the payload, in bytes
- * @what: (array length=len) (element-type gint8): a pointer to the data to
- *   search within the #HexDocument
- * @len: length in bytes of the data to be searched for
+ * @what: data to search within the `HexDocument`
  * @flags: [flags@Hex.SearchFlags] search flags (Since: 4.2)
  * @offset: offset of the found string
  * @found_len: length of the found string (may be different from the search
@@ -26,8 +24,7 @@ struct _HexSearchInfo
 	GObject parent_instance;
 
 	/* in */
-	guint8 *what;
-	size_t len;
+	GBytes *what;
 	gint64 start;
 	HexSearchFlags flags;
 	char *found_msg;
@@ -39,7 +36,7 @@ struct _HexSearchInfo
 	size_t found_len;
 
 	/* iterator */
-	gint64 pos;
+	_Atomic gint64 pos;
 };
 
 void _hex_search_info_found (HexSearchInfo *self, gint64 found_offset, size_t found_len);

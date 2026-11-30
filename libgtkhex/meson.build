@@ -80,6 +80,7 @@ libgtkhex_enums_h = libgtkhex_enums [1]
 libgtkhex_deps = [
   dependency('gtk4', version: '>= 4.18'),
   dependency('gmodule-2.0'),
+  dependency('libdex-1', version: '>= 1.1'),
 ]
 
 libgtkhex_c_args = [

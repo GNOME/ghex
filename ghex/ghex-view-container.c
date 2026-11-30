@@ -117,34 +117,24 @@ file_loaded_cb (GHexViewContainer *self)
 	ghex_view_container_set_loading (self, FALSE);
 }
 
-static void
-doc_read_cb (GObject *source_object, GAsyncResult *res, gpointer data)
+static DexFuture *
+doc_read_error_cb (DexFuture *future, gpointer user_data)
 {
-	GHexViewContainer *self = data;
-	HexDocument *doc = (HexDocument *) source_object;
+	GHexViewContainer *self = user_data;
+	GtkWindow *parent;
 	g_autoptr(GError) error = NULL;
-	gboolean retval = FALSE;
 
 	g_assert (GHEX_IS_VIEW_CONTAINER (self));
-	g_assert (HEX_IS_DOCUMENT (doc));
 
-	retval = hex_document_read_finish (doc, res, &error);
-
-	if (retval)
-	{
-		g_debug ("%s: document %p read successfully", __func__, doc);
+	if (dex_future_get_value (future, &error) != NULL) {
+		g_assert_not_reached ();
+		return NULL;
 	}
-	else
-	{
-		GtkWindow *parent = GTK_WINDOW (gtk_widget_get_root (GTK_WIDGET(self)));
 
-		g_debug ("%s: document read failed", __func__);
+	parent = GTK_WINDOW(gtk_widget_get_root (GTK_WIDGET(self)));
+	ghex_display_dialog (parent, error->message);
 
-		// FIXME/TODO - error should never be null here.
-		ghex_display_dialog (parent, error ? error->message : "Unknown error");
-
-		g_signal_emit_by_name (self, "destroy");
-	}
+	return dex_ref (future);
 }
 
 void
@@ -156,10 +146,11 @@ ghex_view_container_set_document (GHexViewContainer *self, HexDocument *doc)
 
 	if (hex_document_get_file (doc) != NULL)
 	{
-		// FIXME - this shouldn't be necessary - need to improve our plumbing here.
-		ghex_view_container_set_loading (self, TRUE);
+		g_autoptr(DexFuture) future = NULL;
 
-		hex_document_read_async (doc, NULL, doc_read_cb, self);
+		future = hex_document_read (doc);
+		future = dex_future_catch (g_steal_pointer (&future), doc_read_error_cb, g_object_ref (self), g_object_unref);
+		dex_future_disown (g_steal_pointer (&future));
 	}
 
 	g_signal_connect_object (doc, "file-read-started", G_CALLBACK(file_read_started_cb), self, G_CONNECT_SWAPPED);

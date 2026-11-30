@@ -373,6 +373,8 @@ struct _HexDocument
 	GList *undo_stack; /* stack base */
 	GList *undo_top;   /* top of the stack (for redo) */
 	int undo_depth;  /* number of els on stack */
+
+	GMutex mutex;
 };
 
 G_DEFINE_FINAL_TYPE (HexDocument, hex_document, G_TYPE_OBJECT)
@@ -561,6 +563,7 @@ hex_document_dispose (GObject *obj)
 	g_clear_object (&doc->file);
 	g_clear_object (&doc->buffer);
 	g_clear_object (&doc->monitor);
+	g_mutex_clear (&doc->mutex);
 
 	G_OBJECT_CLASS(hex_document_parent_class)->dispose (obj);
 }
@@ -709,6 +712,8 @@ hex_document_init (HexDocument *doc)
 	 * buffer will be initialized at that time.
 	 */
 	doc->buffer = hex_buffer_malloc_new (NULL);
+
+	g_mutex_init (&doc->mutex);
 }
 
 /*-------- public API starts here --------*/
@@ -1052,66 +1057,37 @@ hex_document_delete_data (HexDocument *doc,
 	hex_document_set_data (doc, offset, 0, len, NULL, undoable);
 }
 
-/**
- * hex_document_read_finish:
- * @doc: a [class@Hex.Document] object
- * @result: result of the task
- * @error: (nullable): optional pointer to a `GError` object to populate with
- *   any error returned by the task
- *
- * Obtain the result of a completed file read operation.
- *
- * This method is mostly a wrapper around [method@Hex.Buffer.read_finish]
- * but takes some additional steps and emits the appropriate signals
- * applicable to the document object above and beyond the buffer.
- *
- * This method is typically called from the `GAsyncReadyCallback` function
- * passed to [method@Hex.Document.read_async] to obtain the result of the
- * operation.
- *
- * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
- */
-gboolean
-hex_document_read_finish (HexDocument *doc,
-		GAsyncResult   *result,
-		GError        **error)
+static DexFuture *
+document_read_thread (gpointer user_data)
 {
-  g_return_val_if_fail (HEX_IS_DOCUMENT (doc), FALSE);
-  g_return_val_if_fail (G_IS_TASK (result), FALSE);
+	HexDocument *doc = user_data;
+	gboolean ret;
 
-  return g_task_propagate_boolean (G_TASK (result), error);
-}
-
-static void
-document_ready_cb (GObject *source_object,
-		GAsyncResult *res,
-		gpointer user_data)
-{
-	gboolean success;
-	GError *local_error = NULL;
-	HexBuffer *buf = (HexBuffer *) (source_object);
-	GTask *task = user_data;
-	HexDocument *doc;
-
-	g_assert (HEX_IS_BUFFER (buf));
-	g_assert (G_IS_TASK (task));
-
-	doc = g_task_get_source_object (task);
 	g_assert (HEX_IS_DOCUMENT (doc));
 
-	success = hex_buffer_read_finish (buf, res, &local_error);
-	g_debug ("%s: DONE -- result: %d", __func__, success);
+	ret = hex_buffer_read (doc->buffer);
+	if (!ret)
+		return dex_future_new_reject (G_IO_ERROR, G_IO_ERROR_FAILED, "File read failed");
 
-	if (! success)
-	{
-		if (local_error)
-			g_task_return_error (task, local_error);
-		else
-			g_task_return_boolean (task, FALSE);
+	return dex_future_new_true ();
+}
 
-		g_object_unref (task);
-		return;
-	}
+static DexFuture *
+document_read_fiber (gpointer user_data)
+{
+	HexDocument *doc = user_data;
+	g_autoptr(DexFuture) future = NULL;
+	gboolean ret;
+	g_autoptr(GError) error = NULL;
+
+	g_assert (HEX_IS_DOCUMENT (doc));
+
+	g_signal_emit (doc, hex_signals[FILE_READ_STARTED], 0);
+
+	future = dex_thread_spawn ("[document-read]", document_read_thread, g_object_ref (doc), g_object_unref);
+
+	if (! dex_await_boolean (g_steal_pointer (&future), &error))
+		return dex_future_new_for_error (g_steal_pointer (&error));
 
 	/* Initialize data for new doc */
 
@@ -1123,249 +1099,131 @@ document_ready_cb (GObject *source_object,
 		hex_file_monitor_reset (doc->monitor);
 
 	g_signal_emit (G_OBJECT(doc), hex_signals[FILE_LOADED], 0);
-	g_task_return_boolean (task, TRUE);
-	g_object_unref (task);
+
+	return dex_future_new_true ();
 }
 
 /**
- * hex_document_read_async:
+ * hex_document_read
  * @doc: a [class@Hex.Document] object
- * @cancellable: (nullable): a `GCancellable`
- * @callback: (scope async): function to be called when the operation is
- *   complete
  *
  * Read the `GFile` into the buffer connected to the `HexDocument` object.
  *
- * This method is mostly a wrapper around [method@Hex.Buffer.read_async]
+ * This method is mostly a wrapper around [method@Hex.Buffer.read]
  * but will allow additional steps and appropriate signals to be emitted
  * applicable to the document object above and beyond the buffer, when
  * the operation completes.
+ *
+ * Returns: A [class@Dex.Future] which resolves to true on success, or an error
+ *   upon failure.
  */
-void
-hex_document_read_async (HexDocument *doc,
-		GCancellable *cancellable,
-		GAsyncReadyCallback callback,
-		gpointer user_data)
+DexFuture *
+hex_document_read (HexDocument *doc)
 {
-	GTask *task;
-	gint64 payload;
+	g_autoptr(DexFuture) future = NULL;
 
-	g_return_if_fail (HEX_IS_DOCUMENT (doc));
-	g_return_if_fail (G_IS_FILE (doc->file));
+	dex_return_error_if_fail (HEX_IS_DOCUMENT (doc));
 
-	task = g_task_new (doc, cancellable, callback, user_data);
+	future = dex_scheduler_spawn (NULL, 0, document_read_fiber, g_object_ref (doc), g_object_unref);
 
-	/* Read the actual file on disk into the buffer */
-	hex_buffer_read_async (doc->buffer, NULL, document_ready_cb, task);
-
-	g_signal_emit (doc, hex_signals[FILE_READ_STARTED], 0);
+	return g_steal_pointer (&future);
 }
 
-/**
- * hex_document_write_to_file:
- * @doc: a [class@Hex.Document] object
- * @file: `GFile` to be written to
- *
- * Write the buffer to `file`. This can be used for a 'Save As' operation.
- *
- * This operation will block.
- *
- * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
- */
-gboolean
-hex_document_write_to_file (HexDocument *doc, GFile *file)
+typedef struct
 {
-	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), FALSE);
-	g_return_val_if_fail (G_IS_FILE (doc->file), FALSE);
-
-	return hex_buffer_write_to_file (doc->buffer, file);
-}
-
-/**
- * hex_document_write:
- * @doc: a [class@Hex.Document] object
- *
- * Write the buffer to the pre-existing `GFile` connected to the `HexDocument`
- * object. This can be used for a 'Save (in place)' operation.
- *
- * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
- */
-gboolean
-hex_document_write (HexDocument *doc)
-{
-	gboolean ret = FALSE;
-	char *path = NULL;
-
-	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), FALSE);
-	g_return_val_if_fail (G_IS_FILE (doc->file), FALSE);
-	g_return_val_if_fail (HEX_IS_FILE_MONITOR (doc->monitor), FALSE);
-
-	g_signal_emit (doc, hex_signals[FILE_SAVE_STARTED], 0);
-
-	path = g_file_get_path (doc->file);
-	if (! path)
-		goto out;
-
-	ret = hex_buffer_write_to_file (doc->buffer, doc->file);
-	if (ret)
-	{
-		_hex_document_set_changed (doc, FALSE);
-		hex_file_monitor_reset (doc->monitor);
-		g_signal_emit (G_OBJECT(doc), hex_signals[FILE_SAVED], 0);
-	}
-
-out:
-	g_free (path);
-	return ret;
-}
-
-/**
- * hex_document_write_finish:
- * @doc: a [class@Hex.Document] object
- * @result: result of the task
- * @error: (nullable): optional pointer to a `GError` object to populate with
- *   any error returned by the task
- *
- * Obtain the result of a completed write-to-file operation.
- *
- * Currently, this method is mostly a wrapper around
- * [method@Hex.Buffer.write_to_file_finish].
- *
- * This method is typically called from the `GAsyncReadyCallback` function
- * passed to [method@Hex.Document.write_async] or
- * [method@Hex.Document.write_to_file_async] to obtain the result of the
- * operation.
- *
- * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
- */
-gboolean
-hex_document_write_finish (HexDocument *doc,
-		GAsyncResult *result,
-		GError **error)
-{
-  g_return_val_if_fail (HEX_IS_DOCUMENT (doc), FALSE);
-  g_return_val_if_fail (G_IS_TASK (result), FALSE);
-
-  return g_task_propagate_boolean (G_TASK(result), error);
-}
+	HexDocument *doc;
+	GFile *file;
+} DocumentWriteData;
 
 static void
-write_ready_cb (GObject *source_object,
-		GAsyncResult *res,
-		gpointer user_data)
+document_write_data_destroy (DocumentWriteData *data)
 {
-	HexBuffer *buf = HEX_BUFFER(source_object);
-	GTask *doc_task = G_TASK(user_data);
-	HexDocument *doc = g_task_get_source_object (doc_task);
-	gboolean success;
-	GError *local_error = NULL;
+	g_assert (data != NULL);
 
-	success = hex_buffer_write_to_file_finish (buf, res, &local_error);
-	g_debug ("%s: DONE -- result: %d", __func__, success);
-
-	if (success)
-	{
-		_hex_document_set_changed (doc, TRUE);
-
-		/* If going from untitled to a saved-as document, we might not have a
-		 * file monitor yet.
-		 */
-		if (doc->monitor)
-			hex_file_monitor_reset (doc->monitor);
-
-		g_signal_emit (doc, hex_signals[FILE_SAVED], 0);
-		g_task_return_boolean (doc_task, TRUE);
-	}
-	else
-	{
-		if (local_error)
-			g_task_return_error (doc_task, local_error);
-		else
-			g_task_return_boolean (doc_task, FALSE);
-	}
+	g_clear_object (&data->doc);
+	g_clear_object (&data->file);
+	g_free (data);
 }
 
-/**
- * hex_document_write_async:
- * @doc: a [class@Hex.Document] object
- * @cancellable: (nullable): a #GCancellable
- * @callback: (scope async): function to be called when the operation is
- *   complete
- *
- * Write the buffer to the pre-existing #GFile connected to the #HexDocument
- * object. This can be used for a 'Save (in place)' operation. This is the
- * non-blocking version of [method@Hex.Document.write].
- *
- * Note that for both this method and
- * [method@Hex.Document.write_to_file_async],
- * [method@Hex.Document.write_finish] is the method to retrieve the return
- * value in your #GAsyncReadyCallback function.
- */
-void
-hex_document_write_async (HexDocument *doc,
-		GCancellable *cancellable,
-		GAsyncReadyCallback callback,
-		gpointer user_data)
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (DocumentWriteData, document_write_data_destroy)
+
+static DexFuture *
+document_write_thread (gpointer user_data)
 {
-	GTask *doc_task;
-	char *path = NULL;
+	DocumentWriteData *data = user_data;
+	gboolean ret;
 
-	g_return_if_fail (HEX_IS_DOCUMENT (doc));
-	g_return_if_fail (G_IS_FILE (doc->file));
+	g_assert (data != NULL);
 
-	path = g_file_get_path (doc->file);
-	if (! path)
-		goto out;
+	ret = hex_buffer_write_to_file (data->doc->buffer, data->file);
+	if (!ret)
+		return dex_future_new_reject (G_IO_ERROR, G_IO_ERROR_FAILED, "File read failed");
 
-	g_signal_emit (doc, hex_signals[FILE_SAVE_STARTED], 0);
-
-	doc_task = g_task_new (doc, cancellable, callback, user_data);
-
-	hex_buffer_write_to_file_async (doc->buffer,
-			doc->file,
-			NULL,	/* cancellable */
-			write_ready_cb,
-			doc_task);
-
-out:
-	g_free (path);
+	return dex_future_new_true ();
 }
 
-/**
- * hex_document_write_to_file_async: (finish-func write_finish)
- * @doc: a [class@Hex.Document] object
- * @file: `GFile` to be written to
- * @cancellable: (nullable): a `GCancellable`
- * @callback: (scope async): function to be called when the operation is
- *   complete
- *
- * Write the buffer to `file` asynchronously. This can be used for a 'Save As'
- * operation.  This is the non-blocking version of
- * [method@Hex.Document.write_to_file].
- *
- * Note that for both this method and [method@Hex.Document.write_async],
- * [method@Hex.Document.write_finish] is the method to retrieve the return
- * value in your `GAsyncReadyCallback` function.
- */
-void
-hex_document_write_to_file_async (HexDocument *doc,
-		GFile *file,
-		GCancellable *cancellable,
-		GAsyncReadyCallback callback,
-		gpointer user_data)
+static DexFuture *
+document_write_fiber (gpointer user_data)
 {
-	GTask *doc_task;
+	DocumentWriteData *data = user_data;
+	g_autoptr(DexFuture) future = NULL;
+	g_autoptr(GError) error = NULL;
 
-	g_return_if_fail (HEX_IS_DOCUMENT (doc));
-	g_return_if_fail (G_IS_FILE (file));
+	g_assert (data != NULL);
 
-	doc_task = g_task_new (doc, cancellable, callback, user_data);
+	g_signal_emit (data->doc, hex_signals[FILE_SAVE_STARTED], 0);
 
-	hex_buffer_write_to_file_async (doc->buffer,
-			file,
-			NULL,	/* cancellable */
-			write_ready_cb,
-			doc_task);
+	future = dex_thread_spawn ("[document-write]", document_write_thread, data, NULL);
+
+	if (! dex_await_boolean (g_steal_pointer (&future), &error))
+		return dex_future_new_for_error (g_steal_pointer (&error));
+
+	_hex_document_set_changed (data->doc, FALSE);
+
+	/* If going from untitled to a saved-as document, we might not have a
+	 * file monitor yet.
+	 */
+	if (data->doc->monitor)
+		hex_file_monitor_reset (data->doc->monitor);
+
+	g_signal_emit (G_OBJECT(data->doc), hex_signals[FILE_SAVED], 0);
+
+	return dex_future_new_true ();
+}
+
+/* hex_document_write_to_file:
+ * @file: (nullable): a [class@Gio.File], or `NULL`
+ *
+ * Write the buffer to a `GFile`. This can be used for a Save or Save As
+ * operation.
+ *
+ * @file can be set to `NULL` to use the [property@Hex.Document:file] property
+ * of the `HexDocument`. It is a programmer error to pass `NULL` as this
+ * parameter if the `:file` property has not been set.
+ *
+ * Returns: a [class@Dex.Future] which resolve to true if the write was
+ *   successful, and to an error otherwise.
+ */
+DexFuture *
+hex_document_write_to_file (HexDocument *doc, GFile *file)
+{
+	g_autoptr(DexFuture) future = NULL;
+	g_autoptr(DocumentWriteData) data = NULL;
+
+	dex_return_error_if_fail (HEX_IS_DOCUMENT (doc));
+
+	if (!file)
+		file = doc->file;
+
+	dex_return_error_if_fail (G_IS_FILE (file));
+
+	data = g_new0 (DocumentWriteData, 1);
+	data->doc = g_object_ref (doc);
+	data->file = g_object_ref (file);
+
+	future = dex_scheduler_spawn (NULL, 0, document_write_fiber, g_steal_pointer (&data), (GDestroyNotify) document_write_data_destroy);
+
+	return g_steal_pointer (&future);
 }
 
 /**
@@ -1591,28 +1449,29 @@ hex_document_export_html (HexDocument *doc,
 }
 
 /**
- * hex_document_compare_data_full:
+ * hex_document_compare_data:
  * @search_info: a `HexSearchInfo` object
  *
- * Full version of [method@Hex.Document.compare_data] to allow data
- * comparisons broader than byte-for-byte matches only. However, it is
- * less convenient than the above since it requires the caller to allocate
- * and free a `HexSearchInfo` object.
+ * Compare data in the `HexDocument` with the parameters of @search_info.
+ * This method will not mutate @search_info in the process of performing the
+ * comparison.
  *
- * Returns: 0 if the comparison is an exact match; otherwise, a non-zero
- *   value is returned.
+ * Returns: the length in bytes of the located search result, or 0 if no match
+ *   was found.
  */
-int
-hex_document_compare_data_full (HexDocument *doc,
-		HexSearchInfo *search_info)
+size_t
+hex_document_compare_data (HexDocument *doc, HexSearchInfo *search_info)
 {
-	char *cp = 0;
-	GError *local_error = NULL;
-	int retval = 1;		/* match will make it zero, so set it non-zero now. */
-	size_t found_len = 0;
+	g_autofree char *cp = NULL;
+	g_autoptr(GError) local_error = NULL;
+	size_t retval = 0;
+	const guint8 *what_data = NULL;
+	size_t what_len = 0;
 
-	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), -1);
-	g_return_val_if_fail (HEX_IS_SEARCH_INFO (search_info), -1);
+	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), 0);
+	g_return_val_if_fail (HEX_IS_SEARCH_INFO (search_info), 0);
+
+	what_data = g_bytes_get_data (search_info->what, &what_len);
 
 	if (search_info->flags & HEX_SEARCH_REGEX)
 	{
@@ -1624,9 +1483,9 @@ hex_document_compare_data_full (HexDocument *doc,
 		/* GRegex doesn't let you specify the length of the search string, so
 		 * it needs to be NULL-terminated.
 		 */
-		regex_search_str = g_malloc (search_info->len+1);
-		memcpy (regex_search_str, search_info->what, search_info->len);
-		regex_search_str[search_info->len] = 0;
+		regex_search_str = g_malloc (what_len + 1);
+		memcpy (regex_search_str, what_data, what_len);
+		regex_search_str[what_len] = 0;
 
 		/* match string doesn't have to be UTF-8 */
 		regex_compile_flags = G_REGEX_RAW;
@@ -1644,8 +1503,8 @@ hex_document_compare_data_full (HexDocument *doc,
 		/* sanity check */
 		if (!regex || local_error)
 		{
-			g_debug ("%s: error: %s", __func__, local_error->message);
-			goto out;
+			g_critical ("%s: error: %s", __func__, local_error->message);
+			return INT_MAX;
 		}
 
 		cp = hex_buffer_get_data (doc->buffer, search_info->pos, REGEX_SEARCH_LEN);
@@ -1657,24 +1516,17 @@ hex_document_compare_data_full (HexDocument *doc,
 					&match_info,
 					&local_error))
 		{
-			char *word = g_match_info_fetch (match_info, 0);
+			g_autofree char *word = g_match_info_fetch (match_info, 0);
 
 			if (word)
-			{
-				found_len = strlen (word);
-				g_free (word);
-				retval = 0;
-			}
+				retval = strlen (word);
 		}
 		else
 		{
 			if (local_error)
-			{
-				g_debug ("%s: error: %s",
-						__func__,
-						local_error ? local_error->message : NULL);
-			}
-			retval = 1;
+				g_critical ("%s: error: %s", __func__, local_error->message);
+
+			retval = 0;
 		}
 
 		g_clear_pointer (&match_info, g_match_info_unref);
@@ -1682,85 +1534,46 @@ hex_document_compare_data_full (HexDocument *doc,
 	}
 	else	/* non regex */
 	{
-		cp = hex_buffer_get_data (doc->buffer, search_info->pos, search_info->len);
+		int cmp_ret;
+
+		cp = hex_buffer_get_data (doc->buffer, search_info->pos, what_len);
 
 		if (search_info->flags & HEX_SEARCH_IGNORE_CASE)
 		{
-			retval = g_ascii_strncasecmp (cp, search_info->what, search_info->len);
+			cmp_ret = g_ascii_strncasecmp (cp, what_data, what_len);
 		}
 		else
 		{
-			retval = memcmp (cp, search_info->what, search_info->len);
+			cmp_ret = memcmp (cp, what_data, what_len);
 		}
 
-		if (retval == 0)
-			found_len = search_info->len;
+		if (cmp_ret == 0)
+			retval = what_len;
 	}
 
-out:
-	if (retval == 0)
-		_hex_search_info_found (search_info, search_info->pos, found_len);
-
-	g_clear_error (&local_error);
-	g_free (cp);
 	return retval;
 }
 
-/**
- * hex_document_compare_data:
- * @doc: a [class@Hex.Document] object
- * @what: (array length=len) (element-type gint8): a pointer to the data to
- *   compare to data within the `HexDocument`
- * @pos: offset position of the `HexDocument` data to compare with @what
- * @len: size of the `HexDocument` data to compare with @what, in bytes
- *
- * Returns: 0 if the comparison is an exact match; otherwise, a non-zero
- *   value comparable to strcmp().
- */
-int
-hex_document_compare_data (HexDocument *doc,
-		const char *what, gint64 pos, size_t len)
+typedef struct
 {
-	int retval;
+	HexDocument *doc;
 	HexSearchInfo *search_info;
+} FindData;
 
-	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), -1);
-	g_return_val_if_fail (what != NULL, -1);
+static void
+find_data_destroy (FindData *data)
+{
+	g_assert (data);
 
-	search_info = g_object_new (HEX_TYPE_SEARCH_INFO,
-			"what", what,
-			"start", pos,
-			"len", len,
-			"flags", HEX_SEARCH_NONE,
-			NULL);
-
-	retval = hex_document_compare_data_full (doc, search_info);
-
-	g_clear_object (&search_info);
-
-	return retval;
+	g_clear_object (&data->doc);
+	g_clear_object (&data->search_info);
+	g_free (data);
 }
 
-/**
- * hex_document_find_forward_full:
- * @search_info: [class@Hex.SearchInfo]
- *
- * Full version of [method@Hex.Document.find_forward] which allows for
- * more flexibility than the above, which is only for a byte-by-byte exact
- * match. However, it is less convenient to call since the caller must
- * create and and free a `HexSearchInfo` object manually.
- *
- * This method will block. For a non-blocking version, use
- * [method@Hex.Document.find_forward_async].
- *
- * Returns: `TRUE` if the search string contained in `search_info` was found by
- *   the requested operation; `FALSE` otherwise.
- *
- * Since: 4.2
- */
-gboolean
-hex_document_find_forward_full (HexDocument *doc,
-		HexSearchInfo *search_info)
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (FindData, find_data_destroy)
+
+static gboolean
+hex_document_find_forward_sync (HexDocument *doc, HexSearchInfo *search_info)
 {
 	gint64 payload;
 
@@ -1771,9 +1584,11 @@ hex_document_find_forward_full (HexDocument *doc,
 
 	while (search_info->pos < payload)
 	{
-		if (hex_document_compare_data_full (doc, search_info) == 0)
+		size_t found_len;
+
+		if ((found_len = hex_document_compare_data (doc, search_info)) != 0)
 		{
-			_hex_search_info_found (search_info, search_info->pos, search_info->len);
+			_hex_search_info_found (search_info, search_info->pos, found_len);
 			return TRUE;
 		}
 		++search_info->pos;
@@ -1782,227 +1597,44 @@ hex_document_find_forward_full (HexDocument *doc,
 	return FALSE;
 }
 
-/**
- * hex_document_find_forward:
- * @doc: a [class@Hex.Document] object
- * @start: starting offset byte of the payload to commence the search
- * @what: (array length=len) (element-type gint8): a pointer to the data to
- *   search within the #HexDocument
- * @len: length in bytes of the data to be searched for
- * @offset: (out): offset of the found string, if the method returns %TRUE
- * 
- * Find a string forwards in a #HexDocument.
- *
- * This method will block. For a non-blocking version, use
- * [method@Hex.Document.find_forward_async], which is also recommended
- * for GUI operations, as it, unlike this method, allows for easy passing-in
- * of found/not-found strings to be passed back to the interface.
- *
- * Returns: %TRUE if @what was found by the requested operation; %FALSE
- *   otherwise.
- */
-gboolean
-hex_document_find_forward (HexDocument *doc, gint64 start, const char *what,
-						  size_t len, gint64 *offset)
+static DexFuture *
+find_forward_fiber (gpointer user_data)
 {
-	gboolean retval;
-	HexSearchInfo *search_info;
+	FindData *find_data = user_data;
+	gboolean ret;
 
-	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), FALSE);
-	g_return_val_if_fail (what != NULL, FALSE);
-	g_return_val_if_fail (offset != NULL, FALSE);
+	g_assert (find_data != NULL);
 
-	search_info = g_object_new (HEX_TYPE_SEARCH_INFO,
-			"start", start,
-			"what", what,
-			"len", len,
-			"flags", HEX_SEARCH_NONE,
-			NULL);
+	ret = hex_document_find_forward_sync (find_data->doc, find_data->search_info);
 
-	retval = hex_document_find_forward_full (doc, search_info);
-
-	if (retval)
-		*offset = search_info->found_offset;
-
-	g_clear_object (&search_info);
-
-	return retval;
+	return dex_future_new_for_boolean (ret);
 }
 
-/**
- * hex_document_find_finish:
- * @doc: a [class@Hex.Document] object
- * @result: result of the task
- * 
- * Obtain the result of a completed asynchronous find operation (forwards or
- * backwards).
- *
- * Returns: a newly allocated [class@Hex.SearchInfo] object, or `NULL`
- */
-HexSearchInfo *
-hex_document_find_finish (HexDocument *doc,
-		GAsyncResult *result)
+static DexFuture *
+common_find (HexDocument *doc, HexSearchInfo *search_info, DexFiberFunc fiber_func)
 {
-	HexSearchInfo *search_info;
+	g_autoptr(FindData) find_data = NULL;
 
-	g_return_val_if_fail (g_task_is_valid (result, doc), NULL);
+	g_assert (fiber_func != NULL);
 
-	search_info = g_task_propagate_pointer (G_TASK(result), NULL);
-	g_assert (search_info == NULL || HEX_IS_SEARCH_INFO (search_info));
+	find_data = g_new0 (FindData, 1);
+	find_data->doc = g_object_ref (doc);
+	find_data->search_info = g_object_ref (search_info);
 
-	g_object_thaw_notify (G_OBJECT(search_info));
-
-	return search_info;
+	return dex_scheduler_spawn (dex_thread_pool_scheduler_get_default (), 0, fiber_func, g_steal_pointer (&find_data), (GDestroyNotify) find_data_destroy);
 }
 
-#define FIND_FULL_THREAD_TEMPLATE(FUNC_NAME, FUNC_TO_CALL) \
-static void \
-FUNC_NAME (GTask *task, \
-		gpointer source_object, \
-		gpointer task_data, \
-		GCancellable *cancellable) \
-{ \
-	HexDocument *doc = source_object; \
-	HexSearchInfo *search_info = task_data; \
- \
-	g_assert (HEX_IS_DOCUMENT (doc)); \
-	g_assert (HEX_IS_SEARCH_INFO (search_info)); \
- \
-	FUNC_TO_CALL (doc, search_info); \
- \
-	g_task_return_pointer (task, g_object_ref (search_info), g_object_unref); \
-}
-
-FIND_FULL_THREAD_TEMPLATE(hex_document_find_forward_full_thread,
-		hex_document_find_forward_full)
-
-static void
-hex_document_find_forward_thread (GTask *task,
-		gpointer source_object,
-		gpointer task_data,
-		GCancellable *cancellable)
+DexFuture *
+hex_document_find_forward (HexDocument *doc, HexSearchInfo *search_info)
 {
-	HexDocument *doc = (HexDocument *) source_object;
-	HexSearchInfo *search_info = task_data;
+	dex_return_error_if_fail (HEX_IS_DOCUMENT (doc));
+	dex_return_error_if_fail (HEX_IS_SEARCH_INFO (search_info));
 
-	g_assert (HEX_IS_DOCUMENT (doc));
-	g_assert (HEX_IS_SEARCH_INFO (search_info));
-
-	hex_document_find_forward_full (doc, search_info);
-
-	g_task_return_pointer (task, g_object_ref (search_info), g_object_unref);
+	return common_find (doc, search_info, find_forward_fiber);
 }
 
-#define FIND_FULL_ASYNC_TEMPLATE(FUNC_NAME, FUNC_TO_CALL) \
-void \
-FUNC_NAME (HexDocument *doc, \
-		HexSearchInfo *search_info, \
-		GCancellable *cancellable, \
-		GAsyncReadyCallback callback, \
-		gpointer user_data) \
-{ \
-	GTask *task; \
- \
-	g_return_if_fail (HEX_IS_DOCUMENT (doc)); \
-	g_return_if_fail (HEX_IS_SEARCH_INFO (search_info)); \
- \
-	task = g_task_new (doc, cancellable, callback, user_data); \
-	g_task_set_task_data (task, search_info, g_object_unref); \
-	g_object_freeze_notify (G_OBJECT(search_info)); \
-	g_task_run_in_thread (task, FUNC_TO_CALL); \
-	g_object_unref (task);	/* _run_in_thread takes a ref */ \
-}
-
-/**
- * hex_document_find_forward_full_async: (finish-func find_finish)
- * @search_info: [class@Hex.SearchInfo]
- * @cancellable: (nullable): a #GCancellable
- * @callback: (scope async): function to be called when the operation is
- *   complete
- *
- * Non-blocking version of [method@Hex.Document.find_forward_full].
- *
- * Since: 4.2
- */
-FIND_FULL_ASYNC_TEMPLATE(hex_document_find_forward_full_async, 
-		hex_document_find_forward_full_thread)
-
-/**
- * hex_document_find_forward_async: (finish-func find_finish)
- * @doc: a [class@Hex.Document] object
- * @start: starting offset byte of the payload to commence the search
- * @what: (array length=len) (element-type gint8): a pointer to the data to
- *   search within the #HexDocument
- * @len: length in bytes of the data to be searched for
- * @offset: (out): offset of the found string, if the method returns %TRUE
- * @found_msg: message intended to be displayed by the client if the string
- *   is found
- * @not_found_msg: message intended to be displayed by the client if the string
- *   is not found
- * @callback: (scope async): function to be called when the operation is
- *   complete
- * 
- * Non-blocking version of [method@Hex.Document.find_forward]. This is the
- * function that should generally be used by a GUI client to find a string
- * forwards in a #HexDocument.
- */
-
-#define FIND_ASYNC_TEMPLATE(FUNC_NAME, FUNC_TO_CALL) \
-void \
-FUNC_NAME (HexDocument *doc, \
-		gint64 start, \
-		const char *what, \
-		size_t len, \
-		gint64 *offset, \
-		const char *found_msg, \
-		const char *not_found_msg, \
-		GCancellable *cancellable, \
-		GAsyncReadyCallback callback, \
-		gpointer user_data) \
-{ \
-	GTask *task; \
-	HexSearchInfo *search_info; \
- \
-	g_return_if_fail (HEX_IS_DOCUMENT (doc)); \
- \
-	search_info = g_object_new (HEX_TYPE_SEARCH_INFO, \
-			"start", start, \
-			"what", what, \
-			"len", len, \
-			"found-msg", found_msg, \
-			"not-found-msg", not_found_msg, \
-			NULL); \
- \
-	task = g_task_new (doc, cancellable, callback, user_data); \
-	g_task_set_task_data (task, search_info, g_object_unref); \
-	g_object_freeze_notify (G_OBJECT(search_info)); \
-	g_task_run_in_thread (task, FUNC_TO_CALL); \
-	g_object_unref (task);	/* _run_in_thread takes a ref */ \
-}
-
-FIND_ASYNC_TEMPLATE(hex_document_find_forward_async,
-		hex_document_find_forward_thread)
-
-/**
- * hex_document_find_backward_full:
- * @search_info: [class@Hex.SearchInfo]
- *
- * Full version of [method@Hex.Document.find_backward] which allows for
- * more flexibility than the above, which is only for a byte-by-byte exact
- * match. However, it is less convenient to call since the caller must
- * create a `HexSearchInfo` object manually.
- *
- * This method will block. For a non-blocking version, use
- * [method@Hex.Document.find_backward_full_async].
- *
- * Returns: `TRUE` if the search string contained in `search_info` was found by
- *   the requested operation; `FALSE` otherwise.
- *
- * Since: 4.2
- */
-gboolean
-hex_document_find_backward_full (HexDocument *doc,
-		HexSearchInfo *search_info)
+static gboolean
+hex_document_find_backward_sync (HexDocument *doc, HexSearchInfo *search_info)
 {
 	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), FALSE);
 	g_return_val_if_fail (HEX_IS_SEARCH_INFO (search_info), FALSE);
@@ -2011,8 +1643,12 @@ hex_document_find_backward_full (HexDocument *doc,
 		return FALSE;
 
 	do {
+		size_t found_len;
+
 		--search_info->pos;
-		if (hex_document_compare_data_full (doc, search_info) == 0) {
+
+		if ((found_len = hex_document_compare_data (doc, search_info)) != 0) {
+			_hex_search_info_found (search_info, search_info->pos, found_len);
 			return TRUE;
 		}
 	} while (search_info->pos > 0);
@@ -2020,108 +1656,163 @@ hex_document_find_backward_full (HexDocument *doc,
 	return FALSE;
 }
 
-/**
- * hex_document_find_backward:
- * @doc: a [class@Hex.Document] object
- * @start: starting offset byte of the payload to commence the search
- * @what: (array length=len) (element-type gint8): a pointer to the data to
- *   search within the #HexDocument
- * @len: length in bytes of the data to be searched for
- * @offset: (out): offset of the found string, if the method returns %TRUE
- * 
- * Find a string backwards in a #HexDocument.
- *
- * This method will block. For a non-blocking version, use
- * [method@Hex.Document.find_backward_async], which is also recommended
- * for GUI operations, as it, unlike this method, allows for easy passing-in
- * of found/not-found strings to be passed back to the interface.
- *
- * Returns: %TRUE if @what was found by the requested operation; %FALSE
- *   otherwise.
- */
-gboolean
-hex_document_find_backward (HexDocument *doc, gint64 start, const char *what,
-						   size_t len, gint64 *offset)
+static DexFuture *
+find_backward_fiber (gpointer user_data)
 {
-	gboolean retval;
-	HexSearchInfo *search_info;
+	FindData *find_data = user_data;
+	gboolean ret;
 
-	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), FALSE);
-	g_return_val_if_fail (what != NULL, FALSE);
-	g_return_val_if_fail (offset != NULL, FALSE);
+	g_assert (find_data != NULL);
 
-	search_info = g_object_new (HEX_TYPE_SEARCH_INFO,
-			"start", start,
-			"what", what,
-			"len", len,
-			"flags", HEX_SEARCH_NONE,
-			NULL);
+	ret = hex_document_find_backward_sync (find_data->doc, find_data->search_info);
 
-	retval = hex_document_find_backward_full (doc, search_info);
-
-	if (retval)
-		*offset = search_info->found_offset;
-
-	g_clear_object (&search_info);
-
-	return retval;
+	return dex_future_new_for_boolean (ret);
 }
 
-FIND_FULL_THREAD_TEMPLATE(hex_document_find_backward_full_thread,
-		hex_document_find_backward_full)
+DexFuture *
+hex_document_find_backward (HexDocument *doc, HexSearchInfo *search_info)
+{
+	dex_return_error_if_fail (HEX_IS_DOCUMENT (doc));
+	dex_return_error_if_fail (HEX_IS_SEARCH_INFO (search_info));
+
+	return common_find (doc, search_info, find_backward_fiber);
+}
+
+typedef struct
+{
+	HexDocument *doc;
+	HexSearchInfo *search_info;
+	GBytes *replace_with;
+	GListModel *change_list;
+	gboolean insert_mode;
+} ReplaceData;
 
 static void
-hex_document_find_backward_thread (GTask *task,
-		gpointer source_object,
-		gpointer task_data,
-		GCancellable *cancellable)
+replace_data_clear (ReplaceData *data)
 {
-	HexDocument *doc = (HexDocument *) source_object;
-	HexSearchInfo *search_info = task_data;
-
-	g_assert (HEX_IS_DOCUMENT (doc));
-	g_assert (HEX_IS_SEARCH_INFO (search_info));
-
-	hex_document_find_backward_full (doc, search_info);
-
-	g_task_return_pointer (task, g_object_ref (search_info), g_object_unref);
+	g_clear_object (&data->doc);
+	g_clear_object (&data->search_info);
+	g_clear_object (&data->change_list);
+	g_clear_pointer (&data->replace_with, g_bytes_unref);
 }
 
-/**
- * hex_document_find_backward_full_async: (finish-func find_finish)
- * @search_info: [class@Hex.SearchInfo]
- * @cancellable: (nullable): a `GCancellable`
- * @callback: (scope async): function to be called when the operation is
- *   complete
- *
- * Non-blocking version of [method@Hex.Document.find_backward_full].
- *
- * Since: 4.2
- */
-FIND_FULL_ASYNC_TEMPLATE(hex_document_find_backward_full_async,
-		hex_document_find_backward_full_thread)
+static ReplaceData *
+replace_data_ref (ReplaceData *data)
+{
+	return g_atomic_rc_box_acquire (data);
+}
 
-/**
- * hex_document_find_backward_async: (finish-func find_finish)
- * @doc: a [class@Hex.Document] object
- * @start: starting offset byte of the payload to commence the search
- * @what: (array length=len) (element-type gint8): a pointer to the data to
- *   search within the #HexDocument
- * @len: length in bytes of the data to be searched for
- * @offset: (out): offset of the found string, if the method returns %TRUE
- * @found_msg: message intended to be displayed by the client if the string
- *   is found
- * @not_found_msg: message intended to be displayed by the client if the string
- *   is not found
- * @callback: (scope async): function to be called when the operation is
- *   complete
- *
- * Non-blocking version of [method@Hex.Document.find_backward]. This is the
- * function that should generally be used by a GUI client to find a string
- * backwards in a #HexDocument.
- */
-FIND_ASYNC_TEMPLATE(hex_document_find_backward_async,
-		hex_document_find_backward_thread)
+static void
+replace_data_unref (ReplaceData *data)
+{
+	g_atomic_rc_box_release_full (data, (GDestroyNotify) replace_data_clear);
+}
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (ReplaceData, replace_data_unref)
+
+static DexFuture *
+replace_seek_fiber (gpointer user_data)
+{
+	ReplaceData *data = user_data;
+	int count;
+
+	g_assert (data != NULL);
+
+	for (int i = 0; i < 1024; ++i)
+	{
+		size_t found_len;
+
+		if ((found_len = hex_document_compare_data (data->doc, data->search_info)) != 0)
+			return dex_future_new_for_uint64 (found_len);
+
+		++data->search_info->pos;
+	}
+
+	return dex_future_new_for_uint64 (0);
+}
+
+static DexFuture *
+replace_all_fiber (gpointer user_data)
+{
+	ReplaceData *data = user_data;
+	g_autoptr(GError) error = NULL;
+	guint64 found_len64 = 0;
+	size_t found_len = 0;
+	gint64 payload;
+	const guint8 *replace_with_data;
+	size_t replace_with_len;
+
+	g_assert (data != NULL);
+
+	replace_with_data = g_bytes_get_data (data->replace_with, &replace_with_len);
+
+	payload = hex_buffer_get_payload_size (hex_document_get_buffer (data->doc));
+
+	data->change_list = hex_document_set_data_multi_start (data->doc);
+
+	while (data->search_info->pos < payload)
+	{
+		/* Fiber will increment search_info->pos */
+		for (;;)
+		{
+			g_autoptr(DexFuture) chunk_future = NULL;
+
+			chunk_future = dex_scheduler_spawn (dex_thread_pool_scheduler_get_default (), 0, replace_seek_fiber, replace_data_ref (data), (GDestroyNotify) replace_data_unref);
+
+			found_len64 = dex_await_uint64 (g_steal_pointer (&chunk_future), &error);
+			found_len = MIN (found_len64, SIZE_MAX);
+
+			if (error)
+			{
+				g_debug ("%s: %s", __func__, error->message);
+
+				hex_document_set_data_multi_end (data->doc, g_steal_pointer (&data->change_list), TRUE);
+
+				return dex_future_new_for_error (g_steal_pointer (&error));
+			}
+
+			if (found_len > 0 || data->search_info->pos >= payload)
+				break;
+		}
+
+		if (found_len > 0)
+		{
+			size_t rep_len, ins_len;
+
+			_hex_search_info_found (data->search_info, data->search_info->pos, found_len);
+
+			rep_len = data->search_info->found_len;
+			ins_len = data->insert_mode ? replace_with_len : rep_len;
+
+			hex_document_set_data_multi_add (data->doc, data->change_list, data->search_info->found_offset, ins_len, rep_len, replace_with_data);
+		}
+	}
+
+	hex_document_set_data_multi_end (data->doc, g_steal_pointer (&data->change_list), TRUE);
+
+	return dex_future_new_true ();
+}
+
+DexFuture *
+hex_document_replace_all (HexDocument *doc, HexSearchInfo *search_info, GBytes *replace_with, gboolean insert_mode)
+{
+	g_autoptr(DexFuture) future = NULL;
+	g_autoptr(ReplaceData) data = NULL;
+
+	dex_return_error_if_fail (HEX_IS_DOCUMENT (doc));
+	dex_return_error_if_fail (HEX_IS_SEARCH_INFO (search_info));
+
+	data = g_atomic_rc_box_new0 (ReplaceData);
+	data->doc = g_object_ref (doc);
+	data->search_info = g_object_ref (search_info);
+	if (replace_with)
+		data->replace_with = g_bytes_ref (replace_with);
+	data->insert_mode = insert_mode;
+
+	future = dex_scheduler_spawn (NULL, 0, replace_all_fiber, g_steal_pointer (&data), (GDestroyNotify) replace_data_unref);
+
+	return g_steal_pointer (&future);
+}
 
 /**
  * hex_document_undo:
