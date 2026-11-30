@@ -1,5 +1,3 @@
-#define G_LOG_DOMAIN "ghex-search-bar"
-
 #include "ghex-search-bar.h"
 
 #include "common-ui.h"
@@ -52,7 +50,7 @@ struct _GHexSearchBar
 
 	guint search_entry_refresh_timeout_id;
 
-	GWeakRef cancellable_wr;
+	DexCancellable *replace_all_cancellable;
 
 	/* From template: */
 
@@ -114,14 +112,19 @@ clear_search_progress (GHexSearchBar *self)
 static void
 _ghex_search_bar_cancel_query (GHexSearchBar *self)
 {
-	GCancellable *cancellable;
+	DexCancellable *ahl_cancellable;
 
 	g_assert (GHEX_IS_SEARCH_BAR (self));
 
 	clear_search_progress (self);
 
-	cancellable = g_weak_ref_get (&self->cancellable_wr);
-	g_cancellable_cancel (cancellable);
+	if (self->replace_all_cancellable)
+		dex_cancellable_cancel (self->replace_all_cancellable);
+
+	dex_clear (&self->replace_all_cancellable);
+
+	if ((ahl_cancellable = hex_auto_highlight_get_cancellable (self->auto_highlight)) != NULL)
+		dex_cancellable_cancel (ahl_cancellable);
 }
 
 static void
@@ -200,8 +203,6 @@ _ghex_search_bar_set_auto_highlight (GHexSearchBar *self, HexAutoHighlight *auto
 	if (auto_highlight == self->auto_highlight)
 		return;
 
-	ghex_search_bar_set_selected_highlight (self, 0);
-
 	/* self->auto_highlight needs to be cleared right at the beginning, because
 	 * otherwise the semi-recursive nature of this function won't work.
 	 */
@@ -213,9 +214,12 @@ _ghex_search_bar_set_auto_highlight (GHexSearchBar *self, HexAutoHighlight *auto
 
 	if (old_auto_highlight)
 	{
+		DexCancellable *cancellable;
+
 		hex_view_remove_auto_highlight (substantive_view, old_auto_highlight);
 
-		g_cancellable_cancel (hex_auto_highlight_get_cancellable (old_auto_highlight));
+		if ((cancellable = hex_auto_highlight_get_cancellable (old_auto_highlight)) != NULL)
+			dex_cancellable_cancel (cancellable);
 	}
 	g_clear_object (&old_auto_highlight);
 
@@ -351,7 +355,7 @@ ghex_search_bar_refresh_query (GHexSearchBar *self)
 	HexBuffer *search_entry_buf;
 	HexView *substantive_view;
 	HexDocument *substantive_doc;
-	g_autofree char *contents = NULL;
+	g_autoptr(GBytes) contents = NULL;
 	g_autoptr(HexSearchInfo) search_info = NULL;
 	g_autoptr(HexAutoHighlight) auto_highlight = NULL;
 
@@ -368,11 +372,10 @@ ghex_search_bar_refresh_query (GHexSearchBar *self)
 		return;
 	}
 
-	contents = hex_buffer_get_data (search_entry_buf, 0, payload_size);
+	contents = g_bytes_new_take (hex_buffer_get_data (search_entry_buf, 0, payload_size), payload_size);
 
 	search_info = g_object_new (HEX_TYPE_SEARCH_INFO,
-			"what", g_steal_pointer (&contents),
-			"len", payload_size,
+			"what", contents,
 			"flags", self->search_flags,
 			NULL);
 
@@ -607,25 +610,56 @@ ghex_search_bar_get_property (GObject *object,
 	}
 }
 
-static void
-next_highlight_found_cb (GObject *source_object, GAsyncResult *res, gpointer data)
+static DexFuture *
+generic_goto_highlight_fiber (gpointer user_data, gboolean prev)
 {
-	GHexSearchBar *self = data;
-	HexView *view = (HexView *) source_object;
-	HexHighlight *next_highlight;
-	guint next_highlight_idx;
+	GHexSearchBar *self = user_data;
+	HexView *view;
+	g_autoptr(DexFuture) future = NULL;
+	g_autoptr(GError) error = NULL;
+	guint highlight_idx;
+	guint highlight_num;
+	HexHighlightList *hl_list;
 
 	g_assert (GHEX_IS_SEARCH_BAR (self));
-	g_assert (HEX_IS_VIEW (view));
 
-	next_highlight = hex_view_find_next_highlight_finish (view, res, &next_highlight_idx);
+	view = ghex_pane_get_hex (GHEX_PANE(self));
+	hl_list = hex_auto_highlight_get_highlights (self->auto_highlight);
 
-	if (next_highlight)
+	future = prev ? hex_view_find_prev_highlight (view, hl_list) : hex_view_find_next_highlight (view, hl_list);
+
+	highlight_idx = dex_await_uint (g_steal_pointer (&future), &error);
+
+	if (error)
 	{
-		guint next_highlight_num = next_highlight_idx + 1;
+		g_debug ("%s: %s", __func__, error->message);
 
-		ghex_search_bar_set_selected_highlight (self, next_highlight_num);
+		if (!g_error_matches (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND) &&
+				!g_error_matches (error, G_IO_ERROR, G_IO_ERROR_PENDING))
+		{
+			g_critical ("%s: %s", __func__, error->message);
+		}
+
+		return dex_future_new_for_error (g_steal_pointer (&error));
 	}
+
+	highlight_num = highlight_idx + 1;
+
+	ghex_search_bar_set_selected_highlight (self, highlight_num);
+
+	return dex_future_new_true ();
+}
+
+static DexFuture *
+next_highlight_fiber (gpointer user_data)
+{
+	return generic_goto_highlight_fiber (user_data, FALSE);
+}
+
+static DexFuture *
+prev_highlight_fiber (gpointer user_data)
+{
+	return generic_goto_highlight_fiber (user_data, TRUE);
 }
 
 static void
@@ -665,29 +699,11 @@ next_match_action (GSimpleAction *action, GVariant *parameter, gpointer user_dat
 		}
 		else
 		{
-			hex_view_find_next_highlight_async (view, hl_list, NULL, next_highlight_found_cb, self);
+			g_autoptr(DexFuture) future = NULL;
+
+			future = dex_scheduler_spawn (NULL, 0, next_highlight_fiber, g_object_ref (self), g_object_unref);
+			dex_future_disown (g_steal_pointer (&future));
 		}
-	}
-}
-
-static void
-prev_highlight_found_cb (GObject *source_object, GAsyncResult *res, gpointer data)
-{
-	GHexSearchBar *self = data;
-	HexView *view = (HexView *) source_object;
-	HexHighlight *prev_highlight;
-	guint prev_highlight_idx;
-
-	g_assert (GHEX_IS_SEARCH_BAR (self));
-	g_assert (HEX_IS_VIEW (view));
-
-	prev_highlight = hex_view_find_prev_highlight_finish (view, res, &prev_highlight_idx);
-
-	if (prev_highlight)
-	{
-		guint prev_highlight_num = prev_highlight_idx + 1;
-
-		ghex_search_bar_set_selected_highlight (self, prev_highlight_num);
 	}
 }
 
@@ -727,7 +743,10 @@ prev_match_action (GSimpleAction *action, GVariant *parameter, gpointer user_dat
 		}
 		else
 		{
-			hex_view_find_prev_highlight_async (view, hl_list, NULL, prev_highlight_found_cb, self);
+			g_autoptr(DexFuture) future = NULL;
+
+			future = dex_scheduler_spawn (NULL, 0, prev_highlight_fiber, g_object_ref (self), g_object_unref);
+			dex_future_disown (g_steal_pointer (&future));
 		}
 	}
 }
@@ -811,125 +830,79 @@ replace_one_action (GSimpleAction *action, GVariant *parameter, gpointer user_da
 	ghex_search_bar_refresh_query (self);
 }
 
-static void
-replace_all_ready_cb (GObject *source_object, GAsyncResult *res, gpointer data)
+static DexFuture *
+replace_all_fiber (gpointer user_data)
 {
-	GHexSearchBar *self = (GHexSearchBar *) source_object;
-	GTask *task = (GTask *) res;
-	HexDocument *doc;
-	g_autoptr(GListModel) change_list = NULL;
+	GHexSearchBar *self = user_data;
+	gboolean retval = FALSE;
 	g_autoptr(GError) error = NULL;
-
-	g_assert (GHEX_IS_SEARCH_BAR (self));
-	g_assert (HEX_IS_AUTO_HIGHLIGHT (self->auto_highlight));
-	g_assert (g_task_is_valid (task, source_object));
-
-	_ghex_search_bar_set_busy (self, FALSE);
-
-	doc = hex_auto_highlight_get_document (self->auto_highlight);
-	change_list = g_task_propagate_pointer (task, &error);
-
-	if G_UNLIKELY (!change_list)
-	{
-		/* Translators: The '%s' here is the error message generated by GError */
-		g_autofree char *err_str = g_strdup_printf (_("Replace all operation failed unexpectedly:\n\n%s"), error->message);
-
-		ghex_display_dialog (GTK_WINDOW(gtk_widget_get_native (GTK_WIDGET(self))), err_str);
-		g_warning ("%s failed: %s", __func__, error->message);
-		return;
-	}
-
-	hex_document_set_data_multi_end (doc, g_steal_pointer (&change_list), TRUE);
-
-	_ghex_search_bar_set_auto_highlight (self, NULL);
-	ghex_search_bar_set_selected_highlight (self, 0);
-
-	ghex_search_bar_refresh_query (self);
-}
-
-static void
-replace_all_thread_func (GTask *task, gpointer source_object, gpointer task_data, GCancellable *cancellable)
-{
-	GHexSearchBar *self = source_object;
-	g_autoptr(GListModel) change_list = NULL;
-	HexDocument *doc;
+	g_autoptr(DexFuture) future = NULL;
 	HexView *view;
+	HexDocument *doc;
+	HexSearchInfo *ahl_search_info;
 	g_autoptr(HexSearchInfo) search_info = NULL;
 
 	g_assert (GHEX_IS_SEARCH_BAR (self));
-	g_assert (HEX_IS_AUTO_HIGHLIGHT (self->auto_highlight));
 
 	view = ghex_pane_get_hex (GHEX_PANE(self));
 	g_assert (HEX_IS_VIEW (view));
 
-	doc = hex_auto_highlight_get_document (self->auto_highlight);
-	g_assert (HEX_IS_DOCUMENT (doc));
+	doc = hex_view_get_document (view);
+	ahl_search_info = hex_auto_highlight_get_search_info (self->auto_highlight);
+	search_info = g_object_new (HEX_TYPE_SEARCH_INFO,
+			"what", hex_search_info_get_what (ahl_search_info),
+			"flags", hex_search_info_get_flags (ahl_search_info),
+			NULL);
 
-	search_info = hex_auto_highlight_get_search_info (self->auto_highlight);
-	g_assert (HEX_IS_SEARCH_INFO (search_info));
-	g_object_ref (search_info);
+	g_signal_handlers_disconnect_by_data (self->auto_highlight, self);
 
-	change_list = hex_document_set_data_multi_start (doc);
+	_ghex_search_bar_set_busy (self, TRUE);
 
-	search_info->pos = search_info->start = 0;
+	dex_clear (&self->replace_all_cancellable);
+	self->replace_all_cancellable = dex_cancellable_new ();
 
-	while (hex_document_find_forward_full (doc, search_info))
 	{
-		if (g_cancellable_is_cancelled (g_task_get_cancellable (task)))
-		{
-			break;
-		}
-		else
-		{
-			gint64 replace_entry_len = 0;
-			const gboolean insert_mode = hex_view_get_insert_mode (view);
-			HexDocument *replace_entry_doc = hex_view_get_document (self->replace_entry);
-			g_autofree char *replace_entry_str = get_search_string (replace_entry_doc, &replace_entry_len);
+		gint64 replace_entry_len = 0;
+		const gboolean insert_mode = hex_view_get_insert_mode (view);
+		HexDocument *replace_entry_doc = hex_view_get_document (self->replace_entry);
+		g_autofree char *replace_entry_str = get_search_string (replace_entry_doc, &replace_entry_len);
+		g_autoptr(GBytes) replace_with = g_bytes_new (replace_entry_str, replace_entry_len);
 
-			/* Either way, we're replacing the length of the 'found' result. If
-			 * we're in insert mode, the length of the data can vary based upon
-			 * the length of the replacement string. Otherwise, it's the same
-			 * as 'found' (rep_len) since the buffer size is immutable.
-			 */
-			const size_t rep_len = search_info->found_len;
-			const size_t data_len = insert_mode ? replace_entry_len : rep_len;
-
-			hex_document_set_data_multi_add (doc, change_list, search_info->found_offset, data_len, rep_len, replace_entry_str);
-		}
+		future = hex_document_replace_all (doc, search_info, replace_with, insert_mode);
 	}
 
-	g_task_return_pointer (task, g_steal_pointer (&change_list), g_object_unref);
+	future = dex_future_first (g_steal_pointer (&future), dex_ref (self->replace_all_cancellable), NULL);
+
+	retval = dex_await_boolean (g_steal_pointer (&future), &error);
+
+	_ghex_search_bar_set_busy (self, FALSE);
+	_ghex_search_bar_set_auto_highlight (self, NULL);
+	ghex_search_bar_set_selected_highlight (self, 0);
+
+	ghex_search_bar_refresh_query (self);
+
+	if (!retval)
+	{
+		g_debug ("%s: %s", __func__, error->message);
+		return dex_future_new_for_error (g_steal_pointer (&error));
+	}
+
+	return dex_future_new_true ();
 }
 
 static void
 replace_all_action (GSimpleAction *action, GVariant *parameter, gpointer user_data)
 {
 	GHexSearchBar *self = user_data;
-	HexView *view;
-	g_autoptr(GTask) task = NULL;
-	g_autoptr(GCancellable) cancellable = NULL;
+	g_autoptr(DexFuture) future = NULL;
 
 	g_assert (GHEX_IS_SEARCH_BAR (self));
 
-	view = ghex_pane_get_hex (GHEX_PANE(self));
-
-	if (!self->auto_highlight || !view)
+	if (!self->auto_highlight || !ghex_pane_get_hex (GHEX_PANE(self)))
 		return;
 
-	if (self->auto_highlight)
-		g_signal_handlers_disconnect_by_data (self->auto_highlight, self);
-
-	_ghex_search_bar_set_busy (self, TRUE);
-
-	cancellable = g_cancellable_new ();
-	g_weak_ref_set (&self->cancellable_wr, cancellable);
-
-	task = g_task_new (self, cancellable, replace_all_ready_cb, NULL);
-	g_task_set_source_tag (task, replace_all_action);
-	/* Default is true, which takes away our ability to propagate the
-	 * change_list if the operation is cancelled */
-	g_task_set_check_cancellable (task, FALSE);
-	g_task_run_in_thread (task, replace_all_thread_func);
+	future = dex_scheduler_spawn (NULL, 0, replace_all_fiber, g_object_ref (self), g_object_unref);
+	dex_future_disown (g_steal_pointer (&future));
 }
 
 static void
@@ -955,7 +928,7 @@ ghex_search_bar_init (GHexSearchBar *self)
 {
 	gtk_widget_init_template (GTK_WIDGET(self));
 
-	g_weak_ref_init (&self->cancellable_wr, NULL);
+	self->replace_all_cancellable = dex_cancellable_new ();
 
 	g_signal_connect_object (self, "notify::search-flags", G_CALLBACK(ghex_search_bar_refresh_query), self, G_CONNECT_SWAPPED);
 
@@ -996,7 +969,9 @@ ghex_search_bar_dispose (GObject *object)
 {
 	GHexSearchBar *self = GHEX_SEARCH_BAR(object);
 
-	g_weak_ref_clear (&self->cancellable_wr);
+	if (self->replace_all_cancellable)
+		dex_cancellable_cancel (self->replace_all_cancellable);
+	dex_clear (&self->replace_all_cancellable);
 
 	g_clear_handle_id (&self->search_entry_refresh_timeout_id, g_source_remove);
 

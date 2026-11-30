@@ -20,9 +20,7 @@ HexHighlightList *hex_auto_highlight_get_highlights (HexAutoHighlight *self);
 HexDocument *hex_auto_highlight_get_document (HexAutoHighlight *self);
 void hex_auto_highlight_set_search_info (HexAutoHighlight *self, HexSearchInfo *search_info);
 HexSearchInfo * hex_auto_highlight_get_search_info (HexAutoHighlight *self);
-void hex_auto_highlight_refresh_async (HexAutoHighlight *self, GCancellable *cancellable, GAsyncReadyCallback callback, gpointer user_data);
-gboolean hex_auto_highlight_refresh_finish (HexAutoHighlight *self, GAsyncResult *result);
-void hex_auto_highlight_refresh_sync (HexAutoHighlight *self, GCancellable *cancellable);
-GCancellable * hex_auto_highlight_get_cancellable (HexAutoHighlight *self);
+DexFuture * hex_auto_highlight_refresh (HexAutoHighlight *self);
+DexCancellable * hex_auto_highlight_get_cancellable (HexAutoHighlight *self);
 
 G_END_DECLS

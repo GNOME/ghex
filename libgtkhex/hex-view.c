@@ -1,7 +1,5 @@
 // vim: linebreak breakindent breakindentopt=shift\:4
 
-#define G_LOG_DOMAIN "hex-view"
-
 #include "hex-view.h"
 
 #include "hex-private-common.h"
@@ -513,31 +511,6 @@ hex_view_get_insert_mode (HexView *self)
 /* HexAutoHighlight operations */
 
 static void
-refresh_ready_cb (GObject *source_object, GAsyncResult *res, gpointer user_data)
-{
-	/* hex_auto_highlight_refresh_async() took a ref */
-	g_autoptr(HexView) self = user_data;
-	HexAutoHighlight *auto_highlight = (HexAutoHighlight *) source_object;
-	gboolean retval;
-
-	g_assert (HEX_IS_VIEW (self));
-	g_assert (HEX_IS_AUTO_HIGHLIGHT (auto_highlight));
-
-	retval = hex_auto_highlight_refresh_finish (auto_highlight, res);
-
-	if (retval)
-	{
-		g_debug ("%s: search finished", __func__);
-	}
-	else
-	{
-		g_debug ("%s: search cancelled", __func__);
-
-		hex_view_remove_auto_highlight (self, auto_highlight);
-	}
-}
-
-static void
 ahl_refresh_complete_cb (HexView *self, HexAutoHighlight *auto_highlight)
 {
 	HexViewPrivate *priv = hex_view_get_instance_private (self);
@@ -558,23 +531,82 @@ ahl_refresh_complete_cb (HexView *self, HexAutoHighlight *auto_highlight)
 	}
 }
 
-void
-hex_view_insert_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight)
+typedef struct
 {
+	HexView *view;
+	HexAutoHighlight *auto_highlight;
+} InsertAhlData;
+
+static void
+insert_ahl_data_destroy (InsertAhlData *data)
+{
+	g_assert (data != NULL);
+
+	g_clear_object (&data->view);
+	g_clear_object (&data->auto_highlight);
+}
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (InsertAhlData, insert_ahl_data_destroy)
+
+static DexFuture *
+insert_ahl_fiber (gpointer user_data)
+{
+	InsertAhlData *data = user_data;
+	HexView *self;
+	HexAutoHighlight *auto_highlight;
 	HexViewPrivate *priv;
-	g_autoptr(GCancellable) cancellable = NULL;
+	gboolean ret;
+	g_autoptr(DexFuture) future = NULL;
+	g_autoptr(GError) error = NULL;
 
-	g_return_if_fail (HEX_IS_VIEW (self));
-	g_return_if_fail (HEX_IS_AUTO_HIGHLIGHT (auto_highlight));
+	g_assert (data != NULL);
 
+	self = data->view;
+	auto_highlight = data->auto_highlight;
 	priv = hex_view_get_instance_private (self);
 
 	g_list_store_append (G_LIST_STORE(priv->auto_highlights), auto_highlight);
 
 	g_signal_connect_object (auto_highlight, "refresh-complete", G_CALLBACK(ahl_refresh_complete_cb), self, G_CONNECT_SWAPPED); 
 
-	cancellable = g_cancellable_new ();
-	hex_auto_highlight_refresh_async (auto_highlight, cancellable, refresh_ready_cb, g_object_ref (self));
+	future = hex_auto_highlight_refresh (auto_highlight);
+
+	ret = dex_await_boolean (g_steal_pointer (&future), &error);
+
+	if (!ret)
+	{
+		g_debug ("%s: search cancelled", __func__);
+
+		if (error)
+			g_debug ("%s: %s", __func__, error->message);
+
+		hex_view_remove_auto_highlight (self, auto_highlight);
+
+		return dex_future_new_for_error (g_steal_pointer (&error));
+	}
+
+	g_debug ("%s: search finished", __func__);
+
+	return dex_future_new_true ();
+}
+
+void
+hex_view_insert_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight)
+{
+	HexViewPrivate *priv;
+	g_autoptr(InsertAhlData) data = NULL;
+	g_autoptr(DexFuture) future = NULL;
+
+	g_return_if_fail (HEX_IS_VIEW (self));
+	g_return_if_fail (HEX_IS_AUTO_HIGHLIGHT (auto_highlight));
+
+	data = g_new0 (InsertAhlData, 1);
+	data->view = g_object_ref (self);
+	data->auto_highlight = g_object_ref (auto_highlight);
+
+	future = dex_scheduler_spawn (NULL, 0, insert_ahl_fiber, g_steal_pointer (&data), (GDestroyNotify) insert_ahl_data_destroy);
+
+	dex_future_disown (g_steal_pointer (&future));
 }
 
 gboolean
@@ -1056,49 +1088,6 @@ hex_view_init (HexView *self)
 
 /* <Marks> */
 
-/**
- * hex_view_add_mark:
- * @start: The start offset of the mark
- * @end: The start offset of the mark
- * @color: (nullable): A custom color to set for the mark, or `NULL` to use the
- *   default
- *
- * Add a mark for a `HexView` object at the specified absolute `start` and
- * `end` offsets.
- *
- * Although the mark obtains an index within the widget internally, this index
- * numeral is private and is not retrievable. As a result, it is recommended
- * that applications wishing to manipulate marks retain the pointer returned by
- * this function, and implement their own tracking mechanism for the marks.
- *
- * Returns: (transfer none): A pointer to a [class@Hex.Mark] object, owned by
- * the `HexView`.
- */
-#if 0
-HexMark *
-hex_view_add_mark (HexView *self, gint64 start, gint64 end, GdkRGBA *color)
-{
-	HexViewPrivate *priv;
-	GListModel *marks;
-	g_autoptr(HexMark) mark = NULL;
-
-	g_return_val_if_fail (HEX_IS_VIEW (self), NULL);
-
-	priv = hex_view_get_instance_private (self);
-
-	mark = hex_mark_new ();
-	mark->highlight->start_offset = start;
-	mark->highlight->end_offset = end;
-
-	if (color)
-		hex_mark_set_custom_color (mark, color);
-
-	g_list_store_append (G_LIST_STORE(priv->marks), mark);
-
-	return mark;
-}
-#endif
-
 static void
 custom_color_notify_cb (HexView *self, GParamSpec *pspec, HexMark *mark)
 {
@@ -1177,7 +1166,7 @@ hex_view_goto_mark (HexView *self, HexMark *mark)
 /* </Marks> */
 
 /* transfer none, index (out) & can-null */
-HexHighlight *
+static HexHighlight *
 hex_view_find_next_highlight_sync (HexView *self, HexHighlightList *highlights, guint *index)
 {
 	HexViewPrivate *priv;
@@ -1220,7 +1209,7 @@ hex_view_find_next_highlight_sync (HexView *self, HexHighlightList *highlights, 
 }
 
 /* transfer none, index (out) & can-null */
-HexHighlight *
+static HexHighlight *
 hex_view_find_prev_highlight_sync (HexView *self, HexHighlightList *highlights, guint *index)
 {
 	HexViewPrivate *priv;
@@ -1269,139 +1258,124 @@ typedef HexHighlight * (*HexViewFindHighlightSyncFunc) (HexView *self, HexHighli
 
 typedef struct
 {
-	HexHighlight *highlight;
-	guint index;
-} FindHighlightReturnData;
+	HexView *view;
+	HexHighlightList *highlights;
+} FindHighlightData;
 
-static HexHighlight *
-generic_find_highlight_finish (HexView *self, GAsyncResult *result, guint *index)
+static void
+find_highlight_data_clear (FindHighlightData *data)
 {
-	HexViewPrivate *priv;
-	GTask *task = (GTask *) result;
-	g_autofree FindHighlightReturnData *data = NULL;
+	g_assert (data != NULL);
 
-	g_return_val_if_fail (HEX_IS_VIEW (self), NULL);
-	g_return_val_if_fail (g_task_is_valid (task, self), NULL);
+	g_clear_object (&data->view);
+	g_clear_object (&data->highlights);
+}
+
+static FindHighlightData *
+find_highlight_data_ref (FindHighlightData *data)
+{
+	return g_atomic_rc_box_acquire (data);
+}
+
+static void
+find_highlight_data_unref (FindHighlightData *data)
+{
+	g_atomic_rc_box_release_full (data, (GDestroyNotify) find_highlight_data_clear);
+}
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (FindHighlightData, find_highlight_data_unref)
+
+static DexFuture *
+generic_highlight_thread_func (FindHighlightData *data, HexViewFindHighlightSyncFunc sync_func)
+{
+	HexHighlight *highlight_ret;
+	guint index_ret;
+
+	g_assert (data != NULL);
+	g_assert (sync_func != NULL);
+
+	highlight_ret = sync_func (data->view, data->highlights, &index_ret);
+
+	if (highlight_ret)
+		return dex_future_new_for_uint (index_ret);
+
+	return dex_future_new_reject (G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "No next highlight found");
+}
+
+static DexFuture *
+find_next_highlight_thread_func (gpointer user_data)
+{
+	FindHighlightData *data = user_data;
+
+	return generic_highlight_thread_func (data, hex_view_find_next_highlight_sync);
+}
+
+static DexFuture *
+find_prev_highlight_thread_func (gpointer user_data)
+{
+	FindHighlightData *data = user_data;
+
+	return generic_highlight_thread_func (data, hex_view_find_prev_highlight_sync);
+}
+
+static DexFuture *
+find_highlight_finally (DexFuture *future, gpointer user_data)
+{
+	HexView *self = user_data;
+	HexViewPrivate *priv;
+	const GValue *idx_gval;
+	g_autoptr(GError) error = NULL;
+
+	g_assert (HEX_IS_VIEW (self));
 
 	priv = hex_view_get_instance_private (self);
 
 	priv->finding_highlight = FALSE;
 
-	data = g_task_propagate_pointer (task, NULL);
+	idx_gval = dex_future_get_value (future, &error);
+	if (!idx_gval)
+		return dex_future_new_for_error (g_steal_pointer (&error));
 
-	if (data)
-	{
-		g_assert (HEX_IS_HIGHLIGHT (data->highlight));
-
-		if (index)
-			*index = data->index;
-
-		return data->highlight;
-	}
-
-	return NULL;
+	return dex_future_new_for_uint (g_value_get_uint (idx_gval));
 }
 
-HexHighlight *
-hex_view_find_next_highlight_finish (HexView *self, GAsyncResult *result, guint *index)
-{
-	return generic_find_highlight_finish (self, result, index);
-}
-
-HexHighlight *
-hex_view_find_prev_highlight_finish (HexView *self, GAsyncResult *result, guint *index)
-{
-	return generic_find_highlight_finish (self, result, index);
-}
-
-static void
-generic_highlight_thread_func (GTask *task, gpointer source_object, gpointer task_data, GCancellable *cancellable, HexViewFindHighlightSyncFunc sync_func)
-{
-	HexView *self = source_object;
-	HexHighlightList *highlights = task_data;
-	HexHighlight *highlight_ret;
-	guint index_ret;
-
-	g_assert (HEX_IS_VIEW (self));
-	g_assert (HEX_IS_HIGHLIGHT_LIST (highlights));
-	g_assert (sync_func != NULL);
-
-	if (g_cancellable_is_cancelled (g_task_get_cancellable (task)))
-	{
-		g_task_return_pointer (task, NULL, NULL);
-		return;
-	}
-
-	highlight_ret = sync_func (self, highlights, &index_ret);
-
-	if (highlight_ret)
-	{
-		FindHighlightReturnData *data = g_new0 (FindHighlightReturnData, 1);
-
-		data->highlight = highlight_ret;
-		data->index = index_ret;
-
-		g_task_return_pointer (task, data, g_free);
-		return;
-	}
-
-	g_task_return_pointer (task, NULL, NULL);
-}
-
-static void
-find_next_highlight_thread_func (GTask *task, gpointer source_object, gpointer task_data, GCancellable *cancellable)
-{
-	generic_highlight_thread_func (task, source_object, task_data, cancellable, hex_view_find_next_highlight_sync);
-}
-
-static void
-find_prev_highlight_thread_func (GTask *task, gpointer source_object, gpointer task_data, GCancellable *cancellable)
-{
-	generic_highlight_thread_func (task, source_object, task_data, cancellable, hex_view_find_prev_highlight_sync);
-}
-
-void
-hex_view_find_prev_highlight_async (HexView *self, HexHighlightList *highlights, GCancellable *cancellable, GAsyncReadyCallback callback, gpointer user_data)
+static DexFuture *
+generic_find_highlight_future (HexView *self, HexHighlightList *highlights, gboolean prev)
 {
 	HexViewPrivate *priv;
-	g_autoptr(GTask) task = NULL;
+	g_autoptr(DexFuture) future = NULL;
+	g_autoptr(FindHighlightData) data = NULL;
+	DexThreadFunc thread_func = prev ? find_prev_highlight_thread_func : find_next_highlight_thread_func;
 
-	g_return_if_fail (HEX_IS_VIEW (self));
-	g_return_if_fail (HEX_IS_HIGHLIGHT_LIST (highlights));
+	dex_return_error_if_fail (HEX_IS_VIEW (self));
+	dex_return_error_if_fail (HEX_IS_HIGHLIGHT_LIST (highlights));
 
 	priv = hex_view_get_instance_private (self);
 
 	if (priv->finding_highlight)
-		return;
+		return dex_future_new_reject (G_IO_ERROR, G_IO_ERROR_PENDING, "Operation pending");
 
 	priv->finding_highlight = TRUE;
 
-	task = g_task_new (self, cancellable, callback, user_data);
-	g_task_set_task_data (task, g_object_ref (highlights), g_object_unref);
-	g_task_set_source_tag (task, hex_view_find_prev_highlight_async);
+	data = g_atomic_rc_box_new0 (FindHighlightData);
+	data->view = g_object_ref (self);
+	data->highlights = g_object_ref (highlights);
 
-	g_task_run_in_thread (task, find_prev_highlight_thread_func);
+	future = dex_thread_spawn ("[find-next-highlight-worker]", thread_func, find_highlight_data_ref (data), (GDestroyNotify) find_highlight_data_unref);
+
+	future = dex_future_finally (future, find_highlight_finally, g_object_ref (self), g_object_unref);
+
+	return g_steal_pointer (&future);
 }
 
-void
-hex_view_find_next_highlight_async (HexView *self, HexHighlightList *highlights, GCancellable *cancellable, GAsyncReadyCallback callback, gpointer user_data)
+DexFuture *
+hex_view_find_next_highlight (HexView *self, HexHighlightList *highlights)
 {
-	HexViewPrivate *priv;
-	g_autoptr(GTask) task = NULL;
+	return generic_find_highlight_future (self, highlights, FALSE);
+}
 
-	g_return_if_fail (HEX_IS_VIEW (self));
-	g_return_if_fail (HEX_IS_HIGHLIGHT_LIST (highlights));
-
-	priv = hex_view_get_instance_private (self);
-
-	if (priv->finding_highlight)
-		return;
-
-	priv->finding_highlight = TRUE;
-
-	task = g_task_new (self, cancellable, callback, user_data);
-	g_task_set_task_data (task, g_object_ref (highlights), g_object_unref);
-	g_task_set_source_tag (task, hex_view_find_next_highlight_async);
-
-	g_task_run_in_thread (task, find_next_highlight_thread_func);
+DexFuture *
+hex_view_find_prev_highlight (HexView *self, HexHighlightList *highlights)
+{
+	return generic_find_highlight_future (self, highlights, TRUE);
 }

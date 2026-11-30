@@ -33,7 +33,9 @@
 #pragma once
 
 #include <glib-object.h>
-#include <hex-buffer-iface.h>
+#include <libdex.h>
+
+#include "hex-buffer-iface.h"
 #include "hex-search-info.h"
 
 G_BEGIN_DECLS
@@ -91,23 +93,10 @@ void		hex_document_set_nibble (HexDocument *doc, char val, gint64 offset,
 		gboolean lower_nibble, gboolean insert, gboolean undoable);
 void		hex_document_delete_data (HexDocument *doc, gint64 offset, 
 		size_t len, gboolean undoable);
-/* TODO - Reimplement  void		hex_document_read (HexDocument *doc); */
 
-void	hex_document_read_async (HexDocument *doc, GCancellable *cancellable,
-		GAsyncReadyCallback callback, gpointer user_data);
-gboolean hex_document_read_finish (HexDocument *doc, GAsyncResult   *result,
-		GError        **error);
+DexFuture * hex_document_read (HexDocument *doc);
 
-gboolean	hex_document_write (HexDocument *doc);
-gboolean	hex_document_write_to_file (HexDocument *doc, GFile *file);
-void		hex_document_write_to_file_async (HexDocument *doc, GFile *file,
-		GCancellable *cancellable, GAsyncReadyCallback callback,
-		gpointer user_data);
-void		hex_document_write_async (HexDocument *doc,
-		GCancellable *cancellable, GAsyncReadyCallback callback,
-		gpointer user_data);
-gboolean	hex_document_write_finish (HexDocument *doc, GAsyncResult *result,
-		GError **error);
+DexFuture * hex_document_write_to_file (HexDocument *doc, GFile *file);
 
 gboolean	hex_document_export_html (HexDocument *doc, const char *html_path,
 		const char *base_name, gint64 start, gint64 end, guint cpl, guint lpp,
@@ -116,39 +105,14 @@ void hex_document_changed (HexDocument *doc, HexChangeData *change_data, gboolea
 void hex_document_changed_multi (HexDocument *doc, GListModel *change_list, gboolean undoable);
 gboolean	hex_document_undo (HexDocument *doc);
 gboolean	hex_document_redo (HexDocument *doc);
-int			hex_document_compare_data (HexDocument *doc, const char *what,
-		gint64 pos, size_t len);
-int			hex_document_compare_data_full (HexDocument *doc,
-		HexSearchInfo *search_info);
-gboolean	hex_document_find_forward (HexDocument *doc, gint64 start,
-		const char *what, size_t len, gint64 *offset);
-gboolean hex_document_find_forward_full (HexDocument *doc,
-		HexSearchInfo *search_info);
 
-void	hex_document_find_forward_async (HexDocument *doc, gint64 start,
-		const char *what, size_t len, gint64 *offset, const char *found_msg,
-		const char *not_found_msg, GCancellable *cancellable,
-		GAsyncReadyCallback callback, gpointer user_data);
+size_t hex_document_compare_data (HexDocument *doc, HexSearchInfo *search_info);
 
-void	hex_document_find_forward_full_async (HexDocument *doc,
-		HexSearchInfo *search_info, GCancellable *cancellable,
-		GAsyncReadyCallback callback, gpointer user_data);
+DexFuture * hex_document_find_forward (HexDocument *doc, HexSearchInfo *search_info);
 
-gboolean	hex_document_find_backward (HexDocument *doc, gint64 start,
-		const char *what, size_t len, gint64 *offset);
+DexFuture * hex_document_find_backward (HexDocument *doc, HexSearchInfo *search_info);
 
-gboolean hex_document_find_backward_full (HexDocument *doc,
-		HexSearchInfo *search_info);
-void		hex_document_find_backward_async (HexDocument *doc, gint64 start,
-		const char *what, size_t len, gint64 *offset, const char *found_msg,
-		const char *not_found_msg, GCancellable *cancellable,
-		GAsyncReadyCallback callback, gpointer user_data);
-void	hex_document_find_backward_full_async (HexDocument *doc,
-		HexSearchInfo *search_info, GCancellable *cancellable,
-		GAsyncReadyCallback callback, gpointer user_data);
-
-HexSearchInfo *
-hex_document_find_finish (HexDocument *doc, GAsyncResult *result);
+DexFuture * hex_document_replace_all (HexDocument *doc, HexSearchInfo *search_info, GBytes *replace_with, gboolean insert_mode);
 
 gboolean	hex_document_get_can_undo (HexDocument *doc);
 gboolean	hex_document_get_can_redo (HexDocument *doc);

@@ -315,26 +315,22 @@ ghex_application_window_open_action (GtkWidget *widget, const char *action_name,
 	gtk_native_dialog_show (GTK_NATIVE_DIALOG(file_sel));
 }
 
-static void
-doc_read_ready_cb (GObject *source_object, GAsyncResult *res, gpointer user_data)
+static DexFuture *
+doc_read_error_cb (DexFuture *future, gpointer user_data)
 {
 	GHexApplicationWindow *self = user_data;
-	HexDocument *doc = (HexDocument *) source_object;
-	gboolean result;
-	g_autoptr(GError) local_error = NULL;
+	g_autoptr(GError) error = NULL;
 
 	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
-	g_assert (HEX_IS_DOCUMENT (doc));
 
-	result = hex_document_read_finish (doc, res, &local_error);
-
-	if (!result)
-	{
-		if (local_error)
-			ghex_display_dialog (GTK_WINDOW(self), local_error->message);
-		else
-			ghex_display_dialog (GTK_WINDOW(self), _("There was an error reading the file."));
+	if (dex_future_get_value (future, &error) != NULL) {
+		g_assert_not_reached ();
+		return NULL;
 	}
+
+	ghex_display_dialog (GTK_WINDOW(self), error->message);
+
+	return dex_ref (future);
 }
 
 static void
@@ -346,10 +342,13 @@ revert_response_cb (GHexApplicationWindow *self, const char *response, AdwAlertD
 	if (g_strcmp0 (response, "revert") == 0)
 	{
 		HexDocument *doc = get_active_doc (self);
+		g_autoptr(DexFuture) future = NULL;
 
 		g_assert (doc != NULL);
 
-		hex_document_read_async (doc, NULL, doc_read_ready_cb, self);
+		future = hex_document_read (doc);
+		future = dex_future_catch (g_steal_pointer (&future), doc_read_error_cb, g_object_ref (self), g_object_unref);
+		dex_future_disown (g_steal_pointer (&future));
 	}
 
 	adw_dialog_close (ADW_DIALOG(dialog));
@@ -398,30 +397,25 @@ ghex_application_window_revert_action (GSimpleAction *action, GVariant *paramete
 	adw_dialog_present (dialog, GTK_WIDGET(self));
 }
 
-static void
-file_save_write_cb (HexDocument *doc, GAsyncResult *res, GHexApplicationWindow *self)
+static DexFuture *
+file_save_error_cb (DexFuture *future, gpointer user_data)
 {
+	GHexApplicationWindow *self = user_data;
 	g_autoptr(GError) error = NULL;
-	gboolean write_successful;
+	g_autofree char *errmsg = NULL;
 
 	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
-	g_assert (HEX_IS_DOCUMENT (doc));
 
-	write_successful = hex_document_write_finish (doc, res, &error);
-
-	if (write_successful)
-	{
-		g_debug ("%s: File saved successfully.", __func__);
+	if (dex_future_get_value (future, &error) != NULL) {
+		g_assert_not_reached ();
+		return NULL;
 	}
-	else
-	{
-		g_autoptr(GString) full_errmsg = g_string_new (_("There was an error saving the file."));
 
-		if (error)
-			g_string_append_printf (full_errmsg, "\n\n%s", error->message);
+	errmsg = g_strdup_printf ("%s\n\n%s", _("There was an error saving the file."), error->message);
 
-		ghex_display_dialog (GTK_WINDOW(self), full_errmsg->str);
-	}
+	ghex_display_dialog (GTK_WINDOW(self), errmsg);
+
+	return dex_ref (future);
 }
 
 static void
@@ -429,6 +423,7 @@ ghex_application_window_save_action (GSimpleAction *action, GVariant *parameter,
 {
 	GHexApplicationWindow *self = user_data;
    	HexDocument *doc;
+	g_autoptr(DexFuture) future = NULL;
 
 	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
 
@@ -440,46 +435,71 @@ ghex_application_window_save_action (GSimpleAction *action, GVariant *parameter,
 		return;
 	}
 
-	hex_document_write_async (doc, NULL, (GAsyncReadyCallback)file_save_write_cb, self);
+	future = hex_document_write_to_file (doc, NULL);
+	future = dex_future_catch (g_steal_pointer (&future), file_save_error_cb, g_object_ref (self), g_object_unref);
+	dex_future_disown (g_steal_pointer (&future));
 }
 
-static void
-save_as_write_to_file_cb (HexDocument *doc,
-		GAsyncResult *res,
-		GHexApplicationWindow *self)
+typedef struct
 {
-	GFile *gfile = g_object_get_data (G_OBJECT(self), "target-file");
+	GHexApplicationWindow *self;
+	GFile *file;
+} SaveAsData;
+
+static void
+save_as_data_destroy (SaveAsData *data)
+{
+	g_assert (data != NULL);
+
+	g_clear_object (&data->self);
+	g_clear_object (&data->file);
+	g_free (data);
+}
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (SaveAsData, save_as_data_destroy)
+
+static DexFuture *
+save_as_fiber (gpointer user_data)
+{
+	SaveAsData *data = user_data;
+	HexDocument *doc;
+	g_autoptr(DexFuture) future = NULL;
 	g_autoptr(GError) error = NULL;
-	gboolean write_successful;
+	gboolean ret;
 
-	write_successful = hex_document_write_finish (doc, res, &error);
+	g_assert (data != NULL);
 
-	if (! write_successful)
+	doc = get_active_doc (data->self);
+
+	future = hex_document_write_to_file (doc, data->file);
+	ret = dex_await_boolean (g_steal_pointer (&future), &error);
+
+	if (!ret)
 	{
-		GString *full_errmsg = g_string_new (
-				_("There was an error saving the file to the path specified."));
+		g_autofree char *errmsg = g_strdup_printf ("%s\n\n%s",
+				_("There was an error saving the file to the path specified."),
+				error->message);
 
-		if (error)
-			g_string_append_printf (full_errmsg, "\n\n%s", error->message);
+		ghex_display_dialog (GTK_WINDOW(data->self), errmsg);
 
-		ghex_display_dialog (GTK_WINDOW(self), full_errmsg->str);
-
-		g_string_free (full_errmsg, TRUE);
-		return;
+		return dex_future_new_for_error (g_steal_pointer (&error));
 	}
 
-	if (hex_document_set_file (doc, gfile))
+	if (hex_document_set_file (doc, data->file))
 	{
-		hex_document_read_async (doc, NULL, doc_read_ready_cb, self);
+		g_autoptr(DexFuture) read_future = hex_document_read (doc);
+
+		read_future = dex_future_catch (g_steal_pointer (&read_future), doc_read_error_cb, g_object_ref (data->self), g_object_unref);
+		dex_await (g_steal_pointer (&read_future), NULL);
 	}
 	else
 	{
-		ghex_display_dialog (GTK_WINDOW(self),
+		ghex_display_dialog (GTK_WINDOW(data->self),
 				_("An unknown error has occurred in attempting to reload the "
 					"file you have just saved."));
 	}
 
-	g_object_set_data (G_OBJECT(self), "target-file", NULL);
+	return dex_future_new_true ();
 }
 
 static void
@@ -490,27 +510,26 @@ save_as_response_cb (GtkNativeDialog *dialog,
 	GHexApplicationWindow *self = (GHexApplicationWindow *) user_data;
 	GtkFileChooser *chooser = GTK_FILE_CHOOSER(dialog);
 	HexDocument *doc;
-	g_autoptr(GFile) gfile = NULL;
+	g_autoptr(GFile) file = NULL;
+	g_autoptr(DexFuture) future = NULL;
+	g_autoptr(SaveAsData) data = NULL;
 
 	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
 
 	if (resp != GTK_RESPONSE_ACCEPT)
-		goto end;
+	{
+		gtk_native_dialog_destroy (GTK_NATIVE_DIALOG (dialog));
+		return;
+	}
 
-	doc = get_active_doc (self);
+	file = gtk_file_chooser_get_file (chooser);
 
-	gfile = gtk_file_chooser_get_file (chooser);
+	data = g_new0 (SaveAsData, 1);
+	data->self = g_object_ref (self);
+	data->file = g_object_ref (file);
 
-	g_object_set_data_full (G_OBJECT(self), "target-file", g_object_ref (gfile), g_object_unref);
-
-	hex_document_write_to_file_async (doc,
-			gfile,
-			NULL,
-			(GAsyncReadyCallback)save_as_write_to_file_cb,
-			self);
-
-end:
-	gtk_native_dialog_destroy (GTK_NATIVE_DIALOG (dialog));
+	future = dex_scheduler_spawn (NULL, 0, save_as_fiber, g_steal_pointer (&data), (GDestroyNotify) save_as_data_destroy);
+	dex_future_disown (g_steal_pointer (&future));
 }
 
 static void

@@ -9,7 +9,6 @@ enum
 {
 	PROP_0,
 	PROP_WHAT,
-	PROP_LEN,
 	PROP_START,
 	PROP_FLAGS,
 	PROP_FOUND_MSG,
@@ -25,43 +24,26 @@ static GParamSpec *properties[N_PROPERTIES];
 
 G_DEFINE_FINAL_TYPE (HexSearchInfo, hex_search_info, G_TYPE_OBJECT)
 
-/* transfer full */
+/* transfer none */
 static void
-hex_search_info_set_what (HexSearchInfo *self, guint8 *what)
+hex_search_info_set_what (HexSearchInfo *self, GBytes *what)
 {
 	g_return_if_fail (HEX_IS_SEARCH_INFO (self));
+	g_return_if_fail (what != NULL);
 	g_return_if_fail (self->what == NULL);
 
-	self->what = what;
+	self->what = g_bytes_ref (what);
 
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_WHAT]);
 }
 
 /* transfer none */
-const guint8 *
+GBytes *
 hex_search_info_get_what (HexSearchInfo *self)
 {
 	g_return_val_if_fail (HEX_IS_SEARCH_INFO (self), NULL);
 
 	return self->what;
-}
-
-static void
-hex_search_info_set_len (HexSearchInfo *self, size_t len)
-{
-	g_return_if_fail (HEX_IS_SEARCH_INFO (self));
-
-	self->len = len;
-
-	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_LEN]);
-}
-
-size_t
-hex_search_info_get_len (HexSearchInfo *self)
-{
-	g_return_val_if_fail (HEX_IS_SEARCH_INFO (self), 0);
-
-	return self->len;
 }
 
 static void
@@ -188,11 +170,7 @@ hex_search_info_set_property (GObject *object,
 	switch (property_id)
 	{
 		case PROP_WHAT:
-			hex_search_info_set_what (self, g_value_get_pointer (value));
-			break;
-
-		case PROP_LEN:
-			hex_search_info_set_len (self, g_value_get_ulong (value));
+			hex_search_info_set_what (self, g_value_get_boxed (value));
 			break;
 
 		case PROP_START:
@@ -228,11 +206,7 @@ hex_search_info_get_property (GObject *object,
 	switch (property_id)
 	{
 		case PROP_WHAT:
-			g_value_set_pointer (value, (gpointer) hex_search_info_get_what (self));
-			break;
-
-		case PROP_LEN:
-			g_value_set_ulong (value, hex_search_info_get_len (self));
+			g_value_set_boxed (value, hex_search_info_get_what (self));
 			break;
 
 		case PROP_START:
@@ -283,6 +257,8 @@ hex_search_info_dispose (GObject *object)
 {
 	HexSearchInfo *self = HEX_SEARCH_INFO(object);
 
+	g_clear_pointer (&self->what, g_bytes_unref);
+
 	/* Chain up */
 	G_OBJECT_CLASS(hex_search_info_parent_class)->dispose (object);
 }
@@ -292,7 +268,6 @@ hex_search_info_finalize (GObject *object)
 {
 	HexSearchInfo *self = HEX_SEARCH_INFO(object);
 
-	g_free (self->what);
 	g_free (self->found_msg);
 	g_free (self->not_found_msg);
 
@@ -313,11 +288,8 @@ hex_search_info_class_init (HexSearchInfoClass *klass)
 
 	/* PROPERTIES */
 
-	properties[PROP_WHAT] = g_param_spec_pointer ("what", NULL, NULL,
-			G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | default_flags);
-
-	properties[PROP_LEN] = g_param_spec_ulong ("len", NULL, NULL,
-			0, SIZE_MAX, 0,
+	properties[PROP_WHAT] = g_param_spec_boxed ("what", NULL, NULL,
+			G_TYPE_BYTES,
 			G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | default_flags);
 
 	properties[PROP_START] = g_param_spec_int64 ("start", NULL, NULL,
@@ -354,12 +326,6 @@ hex_search_info_class_init (HexSearchInfoClass *klass)
 			G_PARAM_READABLE | default_flags);
 
 	g_object_class_install_properties (object_class, N_PROPERTIES, properties);
-}
-
-HexSearchInfo *
-hex_search_info_new (void)
-{
-	return g_object_new (HEX_TYPE_SEARCH_INFO, NULL);
 }
 
 void
