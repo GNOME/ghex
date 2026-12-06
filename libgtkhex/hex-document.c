@@ -196,7 +196,7 @@ hex_change_data_get_property (GObject *object,
 			break;
 
 		case CD_PROP_STRING:
-			g_value_set_pointer (value, hex_change_data_get_string (self));
+			g_value_set_pointer (value, (gpointer) hex_change_data_get_string (self));
 			break;
 
 		case CD_PROP_BYTE:
