@@ -162,14 +162,6 @@ doc_changed_icon_transform_to (GBinding *binding, const GValue *from_value, GVal
 	return TRUE;
 }
 
-static void
-setup_doc_bindings_for_page (HexDocument *doc, AdwTabPage *page)
-{
-	g_object_bind_property_full (doc, "file", page, "title", G_BINDING_SYNC_CREATE, file_title_transform_to, NULL, NULL, NULL);
-
-	g_object_bind_property_full (doc, "changed", page, "icon", G_BINDING_DEFAULT, doc_changed_icon_transform_to, NULL, NULL, NULL);
-}
-
 static GHexViewContainer *
 add_container (GHexApplicationWindow *self, HexDocument *doc)
 {
@@ -188,7 +180,8 @@ add_container (GHexApplicationWindow *self, HexDocument *doc)
 
 	page = adw_tab_view_append (self->hex_tab_view, container);
 
-	setup_doc_bindings_for_page (doc, page);
+	g_object_bind_property_full (doc, "file", page, "title", G_BINDING_SYNC_CREATE, file_title_transform_to, NULL, NULL, NULL);
+	g_object_bind_property_full (doc, "changed", page, "icon", G_BINDING_DEFAULT, doc_changed_icon_transform_to, NULL, NULL, NULL);
 
 	ghex_application_window_set_active_view (self, container);
 
@@ -487,8 +480,12 @@ save_as_fiber (gpointer user_data)
 
 	if (hex_document_set_file (doc, data->file))
 	{
-		g_autoptr(DexFuture) read_future = hex_document_read (doc);
+		g_autoptr(DexFuture) read_future = NULL;
 
+		/* Refresh the title and subtitle */
+		g_object_notify_by_pspec (G_OBJECT(data->self), properties[PROP_ACTIVE_VIEW]);
+
+		read_future = hex_document_read (doc);
 		read_future = dex_future_catch (g_steal_pointer (&read_future), doc_read_error_cb, g_object_ref (data->self), g_object_unref);
 		dex_await (g_steal_pointer (&read_future), NULL);
 	}
