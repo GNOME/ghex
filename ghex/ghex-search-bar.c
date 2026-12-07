@@ -106,8 +106,6 @@ clear_search_progress (GHexSearchBar *self)
 static void
 _ghex_search_bar_cancel_query (GHexSearchBar *self)
 {
-	DexCancellable *ahl_cancellable;
-
 	g_assert (GHEX_IS_SEARCH_BAR (self));
 
 	clear_search_progress (self);
@@ -117,8 +115,13 @@ _ghex_search_bar_cancel_query (GHexSearchBar *self)
 
 	dex_clear (&self->replace_all_cancellable);
 
-	if ((ahl_cancellable = hex_auto_highlight_get_cancellable (self->auto_highlight)) != NULL)
-		dex_cancellable_cancel (ahl_cancellable);
+	if (self->auto_highlight)
+	{
+		DexCancellable *ahl_cancellable = hex_auto_highlight_get_cancellable (self->auto_highlight);
+
+		if (ahl_cancellable)
+			dex_cancellable_cancel (ahl_cancellable);
+	}
 }
 
 static void
