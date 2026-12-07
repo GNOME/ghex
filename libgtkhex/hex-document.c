@@ -1783,17 +1783,20 @@ replace_all_fiber (gpointer user_data)
 	g_autoptr(GError) error = NULL;
 	guint64 found_len64 = 0;
 	size_t found_len = 0;
-	gint64 payload;
+	HexBuffer *buf;
 
 	g_assert (data != NULL);
 
-	payload = hex_buffer_get_payload_size (hex_document_get_buffer (data->doc));
+	buf = hex_document_get_buffer (data->doc);
 
 	data->change_list = hex_document_set_data_multi_start (data->doc);
 
-	while (data->search_info->pos < payload)
+	while (data->search_info->pos < hex_buffer_get_payload_size (buf))
 	{
-		/* Fiber will increment search_info->pos */
+		/* Fiber will increment search_info->pos if a result is NOT found.
+		 * Otherwise, it will be incremented at the bottom of this block if a
+		 * result IS found.
+		 */
 		for (;;)
 		{
 			g_autoptr(DexFuture) chunk_future = NULL;
@@ -1812,21 +1815,22 @@ replace_all_fiber (gpointer user_data)
 				return dex_future_new_for_error (g_steal_pointer (&error));
 			}
 
-			if (found_len > 0 || data->search_info->pos >= payload)
+			if (found_len > 0 || data->search_info->pos >= hex_buffer_get_payload_size (buf))
 				break;
 		}
 
 		if (found_len > 0)
 		{
 			g_autoptr(GBytes) real_replace_bytes = NULL;
-			size_t replace_with_len;
-			const size_t rep_len = data->search_info->found_len;
 
 			_hex_search_info_found (data->search_info, data->search_info->pos, found_len);
 
-			real_replace_bytes = get_replace_bytes (data->replace_with, rep_len, data->insert_mode);
+			real_replace_bytes = get_replace_bytes (data->replace_with, found_len, data->insert_mode);
 
-			hex_document_set_data_multi_add (data->doc, data->change_list, data->search_info->found_offset, real_replace_bytes, rep_len);
+			hex_document_set_data_multi_add (data->doc, data->change_list, data->search_info->found_offset, real_replace_bytes, found_len);
+
+			if (real_replace_bytes)
+				data->search_info->pos += g_bytes_get_size (real_replace_bytes);
 		}
 	}
 
