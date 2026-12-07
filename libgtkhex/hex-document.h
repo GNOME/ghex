@@ -74,23 +74,25 @@ size_t hex_change_data_get_rep_len (HexChangeData *data);
 gboolean hex_change_data_get_lower_nibble (HexChangeData *data);
 gboolean hex_change_data_get_insert (HexChangeData *data);
 HexChangeType hex_change_data_get_change_type (HexChangeData *data);
-const char * hex_change_data_get_string (HexChangeData *data);
-guchar hex_change_data_get_byte (HexChangeData *data);
+GBytes * hex_change_data_get_string (HexChangeData *data);
+guint8 hex_change_data_get_byte (HexChangeData *data);
 gboolean hex_change_data_get_external_file_change (HexChangeData *data);
 
 HexDocument	*hex_document_new (void);
 HexDocument	*hex_document_new_from_file (GFile *file);
-void		hex_document_set_data (HexDocument *doc, gint64 offset, size_t len,
-		size_t rep_len, const char *data, gboolean undoable);
+
+void hex_document_set_data (HexDocument *doc, gint64 offset, GBytes *data, size_t rep_len, gboolean undoable);
 
 GListModel * hex_document_set_data_multi_start (HexDocument *doc);
-gboolean hex_document_set_data_multi_add (HexDocument *doc, GListModel *change_list, gint64 offset, size_t len, size_t rep_len, const char *data);
+
+gboolean hex_document_set_data_multi_add (HexDocument *doc, GListModel *change_list, gint64 offset, GBytes *data, size_t rep_len);
+
 void hex_document_set_data_multi_end (HexDocument *doc, GListModel *change_list, gboolean undoable);
 
-void		hex_document_set_byte (HexDocument *doc, char val, gint64 offset,
-		gboolean insert, gboolean undoable);
-void		hex_document_set_nibble (HexDocument *doc, char val, gint64 offset,
-		gboolean lower_nibble, gboolean insert, gboolean undoable);
+void hex_document_set_byte (HexDocument *doc, guint8 val, gint64 offset, gboolean insert, gboolean undoable);
+
+void hex_document_set_nibble (HexDocument *doc, guint8 val, gint64 offset, gboolean lower_nibble, gboolean insert, gboolean undoable);
+
 void		hex_document_delete_data (HexDocument *doc, gint64 offset, 
 		size_t len, gboolean undoable);
 
@@ -111,6 +113,8 @@ size_t hex_document_compare_data (HexDocument *doc, HexSearchInfo *search_info);
 DexFuture * hex_document_find_forward (HexDocument *doc, HexSearchInfo *search_info);
 
 DexFuture * hex_document_find_backward (HexDocument *doc, HexSearchInfo *search_info);
+
+gboolean hex_document_replace (HexDocument *doc, gint64 offset, GBytes *replace_with, size_t rep_len, gboolean insert_mode);
 
 DexFuture * hex_document_replace_all (HexDocument *doc, HexSearchInfo *search_info, GBytes *replace_with, gboolean insert_mode);
 

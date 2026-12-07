@@ -216,7 +216,7 @@ to_hex_digit_value (gchar digit)
 	return -1;
 }
 
-static GString *
+static GBytes *
 hex_string_to_bytes (const char   *hex_str,
                      GError      **error)
 {
@@ -271,7 +271,7 @@ hex_string_to_bytes (const char   *hex_str,
 		hex_str++;
 	}
 
-	return g_steal_pointer (&byte_values);
+	return g_string_free_to_bytes (g_steal_pointer (&byte_values));
 }
 
 static void
@@ -285,7 +285,7 @@ delimited_paste_received_cb (GObject *source_object,
 	HexDocument *doc;
 	HexSelection *selection;
 	g_autofree char *text = NULL;
-	g_autoptr(GString) buf = NULL;
+	g_autoptr(GBytes) buf = NULL;
 	g_autoptr(GError) error = NULL;
 
 	g_assert (GHEX_IS_CLIPBOARD_DIALOG (self));
@@ -317,9 +317,8 @@ delimited_paste_received_cb (GObject *source_object,
 
 	hex_document_set_data (doc,
 			hex_selection_get_cursor_pos (selection),
-			buf->len,
+			buf,
 			0,	/* rep_len (0 to insert w/o replacing; what we want) */
-			buf->str,
 			TRUE);
 }
 

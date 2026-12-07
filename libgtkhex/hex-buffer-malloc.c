@@ -3,7 +3,7 @@
  */
 /* hex-document-malloc.c - `malloc` implementation of the HexBuffer iface.
  *
- * Copyright © 2021 Logan Rathbone
+ * Copyright © 2021-2026 Logan Rathbone
  *
  * Adapted from code originally contained in hex-document.c (see copyright
  * notices therein for prior authorship).
@@ -59,8 +59,8 @@ struct _HexBufferMalloc
 	GObject parent_instance;
 
 	GFile *file;
-	char *buffer;			/* data buffer */
-	char *gap_pos;			/* pointer to the start of insertion gap */
+	guint8 *buffer;			/* data buffer */
+	guint8 *gap_pos;		/* pointer to the start of insertion gap */
 
 	size_t gap_size;		/* insertion gap size */
 	gint64 buffer_size;		/* buffer size = file size + gap size */
@@ -166,7 +166,7 @@ hex_buffer_malloc_set_file (HexBuffer *buf, GFile *file)
 	return TRUE;
 }
 
-static char
+static guint8
 hex_buffer_malloc_get_byte (HexBuffer *buf, gint64 offset)
 {
 	HexBufferMalloc *self = HEX_BUFFER_MALLOC (buf);
@@ -182,11 +182,13 @@ hex_buffer_malloc_get_byte (HexBuffer *buf, gint64 offset)
 		return 0;
 }
 
-static char *
+static GBytes *
 hex_buffer_malloc_get_data (HexBuffer *buf, gint64 offset, size_t len)
 {
 	HexBufferMalloc *self = HEX_BUFFER_MALLOC (buf);
-	char *ptr, *data, *dptr;
+	const guint8 *ptr;
+	guint8 *data, *dptr;
+	GBytes *bytes;
 
 	ptr = self->buffer + offset;
 
@@ -203,14 +205,16 @@ hex_buffer_malloc_get_data (HexBuffer *buf, gint64 offset, size_t len)
 		*dptr++ = *ptr++;
 	}
 
-	return data;
+	bytes = g_bytes_new_take (data, len);
+
+	return bytes;
 }
 
 static void
 hex_buffer_malloc_place_gap (HexBuffer *buf, gint64 offset, size_t min_size)
 {
 	HexBufferMalloc *self = HEX_BUFFER_MALLOC (buf);
-	char *tmp, *buf_ptr, *tmp_ptr;
+	guint8 *tmp, *buf_ptr, *tmp_ptr;
 
 	if (self->gap_size < min_size)
 	{
@@ -262,12 +266,13 @@ hex_buffer_malloc_place_gap (HexBuffer *buf, gint64 offset, size_t min_size)
 }
 
 static gboolean
-hex_buffer_malloc_set_data (HexBuffer *buf, gint64 offset, size_t len,
-					  size_t rep_len, char *data)
+hex_buffer_malloc_set_data (HexBuffer *buf, gint64 offset, GBytes *data_bytes, size_t rep_len)
 {
 	HexBufferMalloc *self = HEX_BUFFER_MALLOC (buf);
 	gint64 i;
-	char *ptr;
+	guint8 *ptr;
+	size_t len = 0;
+	const guint8 *data = data_bytes ? g_bytes_get_data (data_bytes, &len) : NULL;
 
 	if (offset > self->payload_size)
 	{
@@ -297,6 +302,7 @@ hex_buffer_malloc_set_data (HexBuffer *buf, gint64 offset, size_t len,
 	while (offset + i < self->buffer_size && i < len) {
 		if (ptr >= self->gap_pos && ptr < self->gap_pos + self->gap_size)
 			ptr += self->gap_size;
+		g_assert (data != NULL);
 		*ptr++ = *data++;
 		i++;
 	}
@@ -346,47 +352,6 @@ out:
 	return retval;
 }
 
-
-static gboolean
-hex_buffer_malloc_read_finish (HexBuffer *buf,
-		GAsyncResult *result,
-		GError **error)
-{
-	HexBufferMalloc *self = HEX_BUFFER_MALLOC (buf);
-
-	g_return_val_if_fail (g_task_is_valid (result, G_OBJECT(self)), FALSE);
-
-	return g_task_propagate_boolean (G_TASK(result), error);
-}
-
-static void
-hex_buffer_malloc_thread (GTask *task,
-		gpointer source_object,
-		gpointer task_data,
-		GCancellable *cancellable)
-{
-	HexBufferMalloc *self = HEX_BUFFER_MALLOC (source_object);
-	gboolean success;
-
-	success = hex_buffer_malloc_read (HEX_BUFFER(self));
-
-	g_task_return_boolean (task, success);
-}
-
-static void
-hex_buffer_malloc_read_async (HexBuffer *buf,
-		GCancellable *cancellable,
-		GAsyncReadyCallback callback,
-		gpointer user_data)
-{
-	HexBufferMalloc *self = HEX_BUFFER_MALLOC (buf);
-	GTask *task;
-
-	task = g_task_new (self, cancellable, callback, user_data);
-	g_task_run_in_thread (task, hex_buffer_malloc_thread);
-	g_object_unref (task);	/* _run_in_thread takes a ref */
-}
-
 static gboolean
 hex_buffer_malloc_write_to_file (HexBuffer *buf, GFile *file)
 {
@@ -400,8 +365,6 @@ hex_buffer_malloc_write_to_file (HexBuffer *buf, GFile *file)
 	path = g_file_get_path (file);
 	if (! path)
 		goto out;
-
-	/* TODO/FIXME - Actually use the GFile functions to write to file. */
 
 	if ((fp = fopen(path, "wb")) == NULL)
 		goto out;
@@ -427,49 +390,6 @@ out:
 	g_free (path);
 	if (fp) fclose(fp);
 	return ret;
-}
-
-static gboolean
-hex_buffer_malloc_write_to_file_finish (HexBuffer *buf,
-		GAsyncResult *result,
-		GError **error)
-{
-	HexBufferMalloc *self = HEX_BUFFER_MALLOC (buf);
-
-	g_return_val_if_fail (g_task_is_valid (result, G_OBJECT(self)), FALSE);
-
-	return g_task_propagate_boolean (G_TASK(result), error);
-}
-
-static void
-hex_buffer_malloc_write_thread (GTask *task,
-		gpointer source_object,
-		gpointer task_data,
-		GCancellable *cancellable)
-{
-	HexBufferMalloc *self = HEX_BUFFER_MALLOC (source_object);
-	GFile *file = G_FILE (task_data);
-	gboolean success;
-
-	success = hex_buffer_malloc_write_to_file (HEX_BUFFER(self), file);
-
-	g_task_return_boolean (task, success);
-}
-
-static void
-hex_buffer_malloc_write_to_file_async (HexBuffer *buf,
-		GFile *file,
-		GCancellable *cancellable,
-		GAsyncReadyCallback callback,
-		gpointer user_data)
-{
-	HexBufferMalloc *self = HEX_BUFFER_MALLOC (buf);
-	GTask *task;
-
-	task = g_task_new (self, cancellable, callback, user_data);
-	g_task_set_task_data (task, file, NULL);
-	g_task_run_in_thread (task, hex_buffer_malloc_write_thread);
-	g_object_unref (task);	/* _run_in_thread takes a ref */
 }
 
 static gint64
@@ -567,10 +487,6 @@ hex_buffer_malloc_iface_init (HexBufferInterface *iface)
 	iface->get_file = hex_buffer_malloc_get_file;
 	iface->set_file = hex_buffer_malloc_set_file;
 	iface->read = hex_buffer_malloc_read;
-	iface->read_async = hex_buffer_malloc_read_async;
-	iface->read_finish = hex_buffer_malloc_read_finish;
 	iface->write_to_file = hex_buffer_malloc_write_to_file;
-	iface->write_to_file_async = hex_buffer_malloc_write_to_file_async;
-	iface->write_to_file_finish = hex_buffer_malloc_write_to_file_finish;
 	iface->get_payload_size = hex_buffer_malloc_get_payload_size;
 }

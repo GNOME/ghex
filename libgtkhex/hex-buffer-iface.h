@@ -22,8 +22,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#ifndef HEX_BUFFER_IFACE_H
-#define HEX_BUFFER_IFACE_H
+#pragma once
 
 #define _GNU_SOURCE
 
@@ -38,9 +37,9 @@ G_DECLARE_INTERFACE (HexBuffer, hex_buffer, HEX, BUFFER, GObject)
 
 /**
  * HexBufferNewFunc:
- * @file: #GFile to pass to the function
+ * @file: file to pass to the function
  *
- * Specifies the type of function which the `_new` method of a #HexBuffer
+ * Specifies the type of function which the `_new` method of a `HexBuffer`
  * interface implementation must comply with.
  *
  * Returns: a pointer to a valid implementaion of a #HexBuffer interface,
@@ -53,47 +52,19 @@ struct _HexBufferInterface
 {
 	GTypeInterface parent_iface;
 
-	char * (*get_data) (HexBuffer *self,
-			gint64 offset,
-			size_t len);
+	GBytes * (*get_data) (HexBuffer *self, gint64 offset, size_t len);
 
-	char (*get_byte) (HexBuffer *self,
-			gint64 offset);
+	guint8 (*get_byte) (HexBuffer *self, gint64 offset);
 
-	gboolean (*set_data) (HexBuffer *self,
-			gint64 offset,
-			size_t len,
-			size_t rep_len,
-			char *data);
+	gboolean (*set_data) (HexBuffer *self, gint64 offset, GBytes *data, size_t rep_len);
 
 	GFile * (*get_file) (HexBuffer *self);
 
-	gboolean (*set_file) (HexBuffer *self,
-			GFile *file);
+	gboolean (*set_file) (HexBuffer *self, GFile *file);
 
 	gboolean (*read) (HexBuffer *self);
 
-	void (*read_async) (HexBuffer *self,
-			GCancellable *cancellable,
-			GAsyncReadyCallback callback,
-			gpointer user_data);
-
-	gboolean (*read_finish) (HexBuffer *self,
-			GAsyncResult *result,
-			GError **error);
-
-	gboolean (*write_to_file) (HexBuffer *self,
-			GFile *file);
-
-	void (*write_to_file_async) (HexBuffer *self,
-			GFile *file,
-			GCancellable *cancellable,
-			GAsyncReadyCallback callback,
-			gpointer user_data);
-
-	gboolean (*write_to_file_finish) (HexBuffer *self,
-			GAsyncResult *result,
-			GError **error);
+	gboolean (*write_to_file) (HexBuffer *self, GFile *file);
 
 	gint64 (*get_payload_size) (HexBuffer *self);
 
@@ -104,42 +75,19 @@ struct _HexBufferInterface
 
 /* Interface functions */
 
-char * hex_buffer_get_data (HexBuffer *self,
-		gint64 offset,
-		size_t len);
+GBytes * hex_buffer_get_data (HexBuffer *self, gint64 offset, size_t len);
 
-char hex_buffer_get_byte (HexBuffer *self,
-		gint64 offset);
+guint8 hex_buffer_get_byte (HexBuffer *self, gint64 offset);
 
-gboolean hex_buffer_set_data (HexBuffer *self,
-		gint64 offset,
-		size_t len,
-		size_t rep_len,
-		char *data);
+gboolean hex_buffer_set_data (HexBuffer *self, gint64 offset, GBytes *data, size_t rep_len);
 
-gboolean hex_buffer_set_file (HexBuffer *self,
-		GFile *file);
+gboolean hex_buffer_set_file (HexBuffer *self, GFile *file);
+
+GFile * hex_buffer_get_file (HexBuffer *self);
 
 gboolean hex_buffer_read (HexBuffer *self);
 
-void hex_buffer_read_async (HexBuffer *buf, GCancellable *cancellable,
-		GAsyncReadyCallback callback, gpointer user_data);
-
-gboolean hex_buffer_read_finish (HexBuffer *buf, GAsyncResult *result,
-		GError **error);
-
-gboolean hex_buffer_write_to_file (HexBuffer *self,
-		GFile *file);
-
-void hex_buffer_write_to_file_async (HexBuffer *self,
-		GFile *file,
-		GCancellable *cancellable,
-		GAsyncReadyCallback callback,
-		gpointer user_data);
-
-gboolean hex_buffer_write_to_file_finish (HexBuffer *self,
-		GAsyncResult *result,
-		GError **error);
+gboolean hex_buffer_write_to_file (HexBuffer *self, GFile *file);
 
 gint64 hex_buffer_get_payload_size (HexBuffer *self);
 
@@ -149,4 +97,3 @@ gint64 hex_buffer_util_get_file_size (GFile *file);
 HexBuffer * hex_buffer_util_new (const char *plugin, GFile *file);
 
 G_END_DECLS
-#endif

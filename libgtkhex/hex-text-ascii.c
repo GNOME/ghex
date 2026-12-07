@@ -191,7 +191,8 @@ format_line__ascii (HexTextAscii *self, int line_num, gint64 line_start_offset, 
 {
 	HexDocument *doc = hex_view_get_document (HEX_VIEW(self));
 	HexBuffer *buf = hex_document_get_buffer (doc);
-	g_autofree guchar *line_data = hex_buffer_get_data (buf, line_start_offset, line_len);
+	g_autoptr(GBytes) line_bytes = hex_buffer_get_data (buf, line_start_offset, line_len);
+	const guint8 *line_data = g_bytes_get_data (line_bytes, NULL);
 	g_autoptr(GString) gstr = g_string_new (NULL);
 
 	g_assert (line_data != NULL);
@@ -238,10 +239,11 @@ format_line__utf8 (HexTextAscii *self, int line_num, gint64 line_start_offset, s
 
 	const gint64 payload_size = hex_buffer_get_payload_size (buf);
 	const size_t two_lines_data_len = MIN (line_len * 2, payload_size - line_start_offset);
-	g_autofree char *two_lines_data = hex_buffer_get_data (buf, line_start_offset, two_lines_data_len);
+	g_autoptr(GBytes) two_lines_bytes = hex_buffer_get_data (buf, line_start_offset, two_lines_data_len);
+	const char *two_lines_data = g_bytes_get_data (two_lines_bytes, NULL);
 	g_autoptr(GString) gstr = g_string_new (NULL);
 
-	char *cp = two_lines_data;
+	const char *cp = two_lines_data;
 	int byte_count = 0;
 
 	while (byte_count < line_len)

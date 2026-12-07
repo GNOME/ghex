@@ -71,23 +71,17 @@ G_DEFINE_FINAL_TYPE (GHexSearchBar, ghex_search_bar, GHEX_TYPE_PANE)
 
 static void _ghex_search_bar_set_auto_highlight (GHexSearchBar *self, HexAutoHighlight *auto_highlight);
 
-static char *
-get_search_string (HexDocument *doc, gint64 *sizep)
+/* transfer full */
+static GBytes *
+get_search_bytes (HexDocument *doc)
 {
-	char *retval = NULL;
-	gint64 size = 0;
+	GBytes *bytes = NULL;
+	gint64 size = hex_buffer_get_payload_size (hex_document_get_buffer (doc));
 
-	g_assert (HEX_IS_DOCUMENT (doc));
-
-	size = hex_buffer_get_payload_size (hex_document_get_buffer (doc));
-	
 	if (size > 0)
-		retval = hex_buffer_get_data (hex_document_get_buffer (doc), 0, size);
+		bytes = hex_buffer_get_data (hex_document_get_buffer (doc), 0, size);
 
-	if (retval && sizep)
-		*sizep = size;
-
-	return retval;
+	return bytes;
 }
 
 static void
@@ -352,7 +346,6 @@ void
 ghex_search_bar_refresh_query (GHexSearchBar *self)
 {
 	HexDocument *search_entry_doc;
-	HexBuffer *search_entry_buf;
 	HexView *substantive_view;
 	HexDocument *substantive_doc;
 	g_autoptr(GBytes) contents = NULL;
@@ -362,17 +355,13 @@ ghex_search_bar_refresh_query (GHexSearchBar *self)
 	g_assert (GHEX_IS_SEARCH_BAR (self));
 
 	search_entry_doc = hex_view_get_document (self->search_entry);
-	search_entry_buf = hex_document_get_buffer (search_entry_doc);
 
-	const gint64 payload_size = hex_buffer_get_payload_size (search_entry_buf);
-
-	if (payload_size == 0)
+	contents = get_search_bytes (search_entry_doc);
+	if (!contents)
 	{
 		_ghex_search_bar_set_auto_highlight (self, NULL);
 		return;
 	}
-
-	contents = g_bytes_new_take (hex_buffer_get_data (search_entry_buf, 0, payload_size), payload_size);
 
 	search_info = g_object_new (HEX_TYPE_SEARCH_INFO,
 			"what", contents,
@@ -751,52 +740,34 @@ prev_match_action (GSimpleAction *action, GVariant *parameter, gpointer user_dat
 	}
 }
 
-/* Helper. If this is a batch operation, for @change_list pass the list model
- * retrieved from hex_document_set_data_multi_start(). If it is a single
- * operation, pass NULL.
- */
 static gboolean
-replace_highlight_at_idx (GHexSearchBar *self, HexHighlightList *hl_list, guint highlight_idx, GListModel *change_list)
+replace_highlight_at_idx (GHexSearchBar *self, HexHighlightList *hl_list, guint highlight_idx)
 {
 	HexView *view;
-	HexDocument *replace_entry_doc, *substantive_doc;
+	HexDocument *substantive_doc, *replace_entry_doc;
 	gboolean insert_mode;
-	g_autofree char *replace_entry_str = NULL;
-	gint64 replace_entry_len = 0;
-	size_t rep_len, data_len;
+	g_autoptr(GBytes) replace_entry_bytes = NULL;
+	size_t rep_len;
 	g_autoptr(HexHighlight) highlight = NULL;
 
 	g_assert (GHEX_IS_SEARCH_BAR (self));
 	g_assert (HEX_IS_HIGHLIGHT_LIST (hl_list));
 	g_assert (highlight_idx < g_list_model_get_n_items (G_LIST_MODEL(hl_list)));
-	g_assert (change_list == NULL || G_IS_LIST_MODEL (change_list));
 
 	view = ghex_pane_get_hex (GHEX_PANE(self));
 	if (!view)
 		return FALSE;
 
+	insert_mode = hex_view_get_insert_mode (view);
 	highlight = g_list_model_get_item (G_LIST_MODEL(hl_list), highlight_idx);
-
+	rep_len = highlight->end_offset - highlight->start_offset + 1;
 	replace_entry_doc = hex_view_get_document (self->replace_entry);
 	substantive_doc = hex_view_get_document (view);
+	replace_entry_bytes = get_search_bytes (replace_entry_doc);
 
-	insert_mode = hex_view_get_insert_mode (view);
-	replace_entry_str = get_search_string (replace_entry_doc, &replace_entry_len);
-	rep_len = highlight->end_offset - highlight->start_offset + 1;
-	data_len = insert_mode ? replace_entry_len : rep_len;
+	hex_document_replace (substantive_doc, highlight->start_offset, replace_entry_bytes, rep_len, insert_mode);
 
-	if (change_list)
-	{
-		return hex_document_set_data_multi_add (substantive_doc, change_list, highlight->start_offset, data_len, rep_len, replace_entry_str);
-	}
-	else
-	{
-		hex_document_set_data (substantive_doc, highlight->start_offset, data_len, rep_len, replace_entry_str, TRUE);
-
-		return TRUE;
-	}
-
-	return FALSE;
+	return TRUE;
 }
 
 static void
@@ -811,7 +782,7 @@ replace_selected_highlight (GHexSearchBar *self)
 	hl_list = hex_auto_highlight_get_highlights (self->auto_highlight);
 	highlight_idx = self->selected_highlight - 1;
 
-	replace_highlight_at_idx (self, hl_list, highlight_idx, NULL);
+	replace_highlight_at_idx (self, hl_list, highlight_idx);
 }
 
 static void
@@ -862,11 +833,9 @@ replace_all_fiber (gpointer user_data)
 	self->replace_all_cancellable = dex_cancellable_new ();
 
 	{
-		gint64 replace_entry_len = 0;
 		const gboolean insert_mode = hex_view_get_insert_mode (view);
 		HexDocument *replace_entry_doc = hex_view_get_document (self->replace_entry);
-		g_autofree char *replace_entry_str = get_search_string (replace_entry_doc, &replace_entry_len);
-		g_autoptr(GBytes) replace_with = g_bytes_new (replace_entry_str, replace_entry_len);
+		g_autoptr(GBytes) replace_with = get_search_bytes (replace_entry_doc);
 
 		future = hex_document_replace_all (doc, search_info, replace_with, insert_mode);
 	}

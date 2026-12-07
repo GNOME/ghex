@@ -144,7 +144,8 @@ hex_change_data_set_property (GObject *object,
 			break;
 
 		case CD_PROP_STRING:
-			self->v_string = g_value_get_pointer (value);
+			g_clear_pointer (&self->v_string, g_bytes_unref);
+			self->v_string = g_value_dup_boxed (value);
 			break;
 
 		case CD_PROP_BYTE:
@@ -196,7 +197,7 @@ hex_change_data_get_property (GObject *object,
 			break;
 
 		case CD_PROP_STRING:
-			g_value_set_pointer (value, (gpointer) hex_change_data_get_string (self));
+			g_value_set_boxed (value, hex_change_data_get_string (self));
 			break;
 
 		case CD_PROP_BYTE:
@@ -223,7 +224,7 @@ hex_change_data_finalize (GObject *object)
 {
 	HexChangeData *data = HEX_CHANGE_DATA(object);
 
-	g_free (data->v_string);
+	g_clear_pointer (&data->v_string, g_bytes_unref);
 }
 
 static void
@@ -261,7 +262,8 @@ hex_change_data_class_init (HexChangeDataClass *klass)
 			HEX_CHANGE_STRING,
 			default_flags);
 
-	cd_properties[CD_PROP_STRING] = g_param_spec_pointer ("string", NULL, NULL,
+	cd_properties[CD_PROP_STRING] = g_param_spec_boxed ("string", NULL, NULL,
+			G_TYPE_BYTES,
 			default_flags);
 
 	cd_properties[CD_PROP_BYTE] = g_param_spec_uchar ("byte", NULL, NULL,
@@ -323,7 +325,8 @@ hex_change_data_get_change_type (HexChangeData *data)
 	return data->type;
 }
 
-const char *
+/* transfer none */
+GBytes *
 hex_change_data_get_string (HexChangeData *data)
 {
 	g_return_val_if_fail (HEX_IS_CHANGE_DATA (data), NULL);
@@ -331,7 +334,7 @@ hex_change_data_get_string (HexChangeData *data)
 	return data->v_string;
 }
 
-guchar
+guint8
 hex_change_data_get_byte (HexChangeData *data)
 {
 	g_return_val_if_fail (HEX_IS_CHANGE_DATA (data), 0);
@@ -857,12 +860,11 @@ hex_document_new_from_file (GFile *file)
  * Set a particular nibble of a `HexDocument`.
  */
 void
-hex_document_set_nibble (HexDocument *doc, char val, gint64 offset,
-						gboolean lower_nibble, gboolean insert,
-						gboolean undoable)
+hex_document_set_nibble (HexDocument *doc, guint8 val, gint64 offset, gboolean lower_nibble, gboolean insert, gboolean undoable)
 {
 	g_autoptr(HexChangeData) change_data = NULL;
-	char tmp_data[2] = {0};		/* 1 char + NUL */
+	guint8 nibble_byte;
+	g_autoptr(GBytes) bytes = NULL;
 
 	g_return_if_fail (HEX_IS_DOCUMENT (doc));
 
@@ -889,11 +891,12 @@ hex_document_set_nibble (HexDocument *doc, char val, gint64 offset,
 		change_data->rep_len = 1;
 
 	/* some 80s C magic right here, folks */
-	snprintf (tmp_data, 2, "%c",
-			(change_data->v_byte & (lower_nibble ? 0xF0 : 0x0F)) |
-			(lower_nibble ? val : (val << 4)));
+	nibble_byte = (change_data->v_byte & (lower_nibble ? 0xF0 : 0x0F)) |
+			(lower_nibble ? val : (val << 4));
 
-	if (hex_buffer_set_data (doc->buffer, offset, 1, change_data->rep_len, tmp_data))
+	bytes = g_bytes_new (&nibble_byte, 1);
+
+	if (hex_buffer_set_data (doc->buffer, offset, bytes, change_data->rep_len))
 	{
 		hex_document_changed (doc, change_data, undoable);
 	}
@@ -912,11 +915,10 @@ hex_document_set_nibble (HexDocument *doc, char val, gint64 offset,
  * the payload.
  */
 void
-hex_document_set_byte (HexDocument *doc, char val, gint64 offset,
-					  gboolean insert, gboolean undoable)
+hex_document_set_byte (HexDocument *doc, guint8 val, gint64 offset, gboolean insert, gboolean undoable)
 {
 	g_autoptr(HexChangeData) change_data = NULL;
-	char tmp_data[2] = {0};		/* 1 char + NUL */
+	g_autoptr(GBytes) bytes = NULL;
 
 	g_return_if_fail (HEX_IS_DOCUMENT (doc));
 
@@ -934,9 +936,9 @@ hex_document_set_byte (HexDocument *doc, char val, gint64 offset,
 
 	change_data->v_byte = hex_buffer_get_byte (doc->buffer, offset);
 
-	snprintf (tmp_data, 2, "%c", val);
+	bytes = g_bytes_new (&val, 1);
 
-	if (hex_buffer_set_data (doc->buffer, offset, 1, change_data->rep_len, tmp_data))
+	if (hex_buffer_set_data (doc->buffer, offset, bytes, change_data->rep_len))
 	{
 		hex_document_changed (doc, change_data, undoable);
 	}
@@ -944,24 +946,23 @@ hex_document_set_byte (HexDocument *doc, char val, gint64 offset,
 
 /**
  * hex_document_set_data:
- * @doc: a [class@Hex.Document] object
  * @offset: offset in bytes within the payload
- * @len: length in bytes of the data to be set
+ * @data: the data being provided, or `NULL`
  * @rep_len: amount of bytes to replace/overwrite (if any)
- * @data: (array length=len) (element-type gint8): a pointer to the data being
- *   provided
  * @undoable: whether the operation should be undoable
  *
  * A convenience wrapper for [method@Hex.Buffer.set_data]. See the
  * description of that method for details.
  */
 void
-hex_document_set_data (HexDocument *doc, gint64 offset, size_t len,
-					  size_t rep_len, const char *data, gboolean undoable)
+hex_document_set_data (HexDocument *doc, gint64 offset, GBytes *data, size_t rep_len, gboolean undoable)
 {
 	g_autoptr(HexChangeData) change_data = NULL;
+	size_t len;
 
 	g_return_if_fail (HEX_IS_DOCUMENT (doc));
+
+	len = data ? g_bytes_get_size (data) : 0;
 
 	_hex_document_set_changed (doc, TRUE);
 
@@ -973,9 +974,9 @@ hex_document_set_data (HexDocument *doc, gint64 offset, size_t len,
 	change_data->type = HEX_CHANGE_STRING;
 	change_data->lower_nibble = FALSE;
 
-	change_data->v_string = hex_buffer_get_data (doc->buffer, change_data->start, change_data->rep_len);
+	change_data->v_string = hex_buffer_get_data (doc->buffer, offset, rep_len);
 
-	if (hex_buffer_set_data (doc->buffer, offset, len, rep_len, data))
+	if (hex_buffer_set_data (doc->buffer, offset, data, rep_len))
 	{
 		hex_document_changed (doc, change_data, undoable);
 	}
@@ -995,13 +996,16 @@ hex_document_set_data_multi_start (HexDocument *doc)
 }
 
 gboolean
-hex_document_set_data_multi_add (HexDocument *doc, GListModel *change_list, gint64 offset, size_t len, size_t rep_len, const char *data)
+hex_document_set_data_multi_add (HexDocument *doc, GListModel *change_list, gint64 offset, GBytes *data, size_t rep_len)
 {
 	GListStore *store = (GListStore *) change_list;
 	g_autoptr(HexChangeData) change_data = NULL;
+	size_t len;
 
 	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), FALSE);
 	g_return_val_if_fail (G_IS_LIST_STORE (store), FALSE);
+
+	len = data ? g_bytes_get_size (data) : 0;
 
 	change_data = g_object_new (HEX_TYPE_CHANGE_DATA, NULL);
 
@@ -1011,9 +1015,9 @@ hex_document_set_data_multi_add (HexDocument *doc, GListModel *change_list, gint
 	change_data->type = HEX_CHANGE_STRING;
 	change_data->lower_nibble = FALSE;
 
-	change_data->v_string = hex_buffer_get_data (doc->buffer, change_data->start, change_data->rep_len);
+	change_data->v_string = hex_buffer_get_data (doc->buffer, offset, rep_len);
 
-	if (hex_buffer_set_data (doc->buffer, change_data->start, change_data->end - change_data->start + 1, change_data->rep_len, data))
+	if (hex_buffer_set_data (doc->buffer, offset, data, rep_len))
 	{
 		g_list_store_append (store, change_data);
 
@@ -1041,20 +1045,19 @@ hex_document_set_data_multi_end (HexDocument *doc, GListModel *change_list, gboo
 
 /**
  * hex_document_delete_data:
- * @doc: a [class@Hex.Document] object
  * @offset: offset in bytes within the payload
  * @len: length in bytes of the data to be set
  * @undoable: whether the operation should be undoable
  *
  * Delete data at `offset` of `length` within the buffer.
  */
+
 void
-hex_document_delete_data (HexDocument *doc,
-		gint64 offset, size_t len, gboolean undoable)
+hex_document_delete_data (HexDocument *doc, gint64 offset, size_t len, gboolean undoable)
 {
 	g_return_if_fail (HEX_IS_DOCUMENT (doc));
 
-	hex_document_set_data (doc, offset, 0, len, NULL, undoable);
+	hex_document_set_data (doc, offset, NULL, len, undoable);
 }
 
 static DexFuture *
@@ -1462,11 +1465,12 @@ hex_document_export_html (HexDocument *doc,
 size_t
 hex_document_compare_data (HexDocument *doc, HexSearchInfo *search_info)
 {
-	g_autofree char *cp = NULL;
 	g_autoptr(GError) local_error = NULL;
 	size_t retval = 0;
 	const guint8 *what_data = NULL;
 	size_t what_len = 0;
+	g_autoptr(GBytes) query = NULL;
+	const char *cp = NULL;
 
 	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), 0);
 	g_return_val_if_fail (HEX_IS_SEARCH_INFO (search_info), 0);
@@ -1507,7 +1511,8 @@ hex_document_compare_data (HexDocument *doc, HexSearchInfo *search_info)
 			return INT_MAX;
 		}
 
-		cp = hex_buffer_get_data (doc->buffer, search_info->pos, REGEX_SEARCH_LEN);
+		query = hex_buffer_get_data (doc->buffer, search_info->pos, REGEX_SEARCH_LEN);
+		cp = g_bytes_get_data (query, NULL);
 
 		if (g_regex_match_full (regex, cp,
 					REGEX_SEARCH_LEN,	/* length of string being searched */
@@ -1536,11 +1541,12 @@ hex_document_compare_data (HexDocument *doc, HexSearchInfo *search_info)
 	{
 		int cmp_ret;
 
-		cp = hex_buffer_get_data (doc->buffer, search_info->pos, what_len);
+		query = hex_buffer_get_data (doc->buffer, search_info->pos, what_len);
+		cp = g_bytes_get_data (query, NULL);
 
 		if (search_info->flags & HEX_SEARCH_IGNORE_CASE)
 		{
-			cmp_ret = g_ascii_strncasecmp (cp, what_data, what_len);
+			cmp_ret = g_ascii_strncasecmp (cp, (const char *) what_data, what_len);
 		}
 		else
 		{
@@ -1678,6 +1684,45 @@ hex_document_find_backward (HexDocument *doc, HexSearchInfo *search_info)
 	return common_find (doc, search_info, find_backward_fiber);
 }
 
+/* transfer full */
+static GBytes *
+get_replace_bytes (GBytes *replace_with, size_t rep_len, gboolean insert_mode)
+{
+	if (replace_with)
+	{
+		const guint8 *replace_with_data = NULL;
+		size_t replace_with_len = 0;
+		size_t ins_len = 0;
+
+		replace_with_data = g_bytes_get_data (replace_with, &replace_with_len);
+
+		ins_len = insert_mode ? replace_with_len : rep_len;
+
+		if (insert_mode || ins_len == replace_with_len)
+		{
+			return g_bytes_ref (replace_with);
+		}
+		else
+		{
+			guint8 *mod_data = g_malloc0 (ins_len);
+
+			memcpy (mod_data, replace_with_data, MIN (replace_with_len, ins_len));
+
+			return g_bytes_new_take (mod_data, ins_len);
+		}
+	}
+	else
+	{
+		if (insert_mode)
+			return NULL;
+		else
+			return g_bytes_new_take (g_malloc0 (rep_len), rep_len);
+	}
+
+	g_assert_not_reached ();
+	return NULL;
+}
+
 typedef struct
 {
 	HexDocument *doc;
@@ -1739,12 +1784,8 @@ replace_all_fiber (gpointer user_data)
 	guint64 found_len64 = 0;
 	size_t found_len = 0;
 	gint64 payload;
-	const guint8 *replace_with_data;
-	size_t replace_with_len;
 
 	g_assert (data != NULL);
-
-	replace_with_data = g_bytes_get_data (data->replace_with, &replace_with_len);
 
 	payload = hex_buffer_get_payload_size (hex_document_get_buffer (data->doc));
 
@@ -1777,14 +1818,15 @@ replace_all_fiber (gpointer user_data)
 
 		if (found_len > 0)
 		{
-			size_t rep_len, ins_len;
+			g_autoptr(GBytes) real_replace_bytes = NULL;
+			size_t replace_with_len;
+			const size_t rep_len = data->search_info->found_len;
 
 			_hex_search_info_found (data->search_info, data->search_info->pos, found_len);
 
-			rep_len = data->search_info->found_len;
-			ins_len = data->insert_mode ? replace_with_len : rep_len;
+			real_replace_bytes = get_replace_bytes (data->replace_with, rep_len, data->insert_mode);
 
-			hex_document_set_data_multi_add (data->doc, data->change_list, data->search_info->found_offset, ins_len, rep_len, replace_with_data);
+			hex_document_set_data_multi_add (data->doc, data->change_list, data->search_info->found_offset, real_replace_bytes, rep_len);
 		}
 	}
 
@@ -1814,6 +1856,20 @@ hex_document_replace_all (HexDocument *doc, HexSearchInfo *search_info, GBytes *
 	return g_steal_pointer (&future);
 }
 
+gboolean
+hex_document_replace (HexDocument *doc, gint64 offset, GBytes *replace_with, size_t rep_len, gboolean insert_mode)
+{
+	g_autoptr(GBytes) real_replace_bytes = NULL;
+
+	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), FALSE);
+
+	real_replace_bytes = get_replace_bytes (replace_with, rep_len, insert_mode);
+
+	hex_document_set_data (doc, offset, real_replace_bytes, rep_len, TRUE);
+
+	return TRUE;
+}
+
 /**
  * hex_document_undo:
  * @doc: a [class@Hex.Document] object
@@ -1840,7 +1896,7 @@ hex_document_real_undo (HexDocument *doc)
 {
 	GListModel *change_list = NULL;
 	size_t len = 0;
-	char *rep_data = NULL;
+	g_autoptr(GBytes) rep_data = NULL;
 	char c_val = 0;
 	gint64 offset_mod = 0;
 
@@ -1883,14 +1939,14 @@ hex_document_real_undo (HexDocument *doc)
 			len = cd->end - cd->start + 1;
 			cd->start += offset_mod;
 			rep_data = hex_buffer_get_data (doc->buffer, cd->start, len);
-			hex_buffer_set_data (doc->buffer, cd->start, cd->rep_len, len, cd->v_string);
+			hex_buffer_set_data (doc->buffer, cd->start, cd->v_string, len);
 
 			offset_mod += cd->rep_len - len;
 
 			cd->end = cd->start + cd->rep_len - 1;
 			cd->rep_len = len;
-			g_free (cd->v_string);
-			cd->v_string = rep_data;
+			g_bytes_unref (cd->v_string);
+			cd->v_string = g_steal_pointer (&rep_data);
 
 			break;
 		}
@@ -1927,7 +1983,7 @@ hex_document_real_redo (HexDocument *doc)
 {
 	GListModel *change_list = NULL;
 	size_t len = 0;
-	char *rep_data = NULL;
+	g_autoptr(GBytes) rep_data = NULL;
 	char c_val = 0;
 	gint64 offset_mod = 0;
 
@@ -1972,14 +2028,14 @@ hex_document_real_redo (HexDocument *doc)
 			len = cd->end - cd->start + 1;
 			cd->start += offset_mod;
 			rep_data = hex_buffer_get_data (doc->buffer, cd->start, len);
-			hex_buffer_set_data (doc->buffer, cd->start, cd->rep_len, len, cd->v_string);
+			hex_buffer_set_data (doc->buffer, cd->start, cd->v_string, len);
 
 			offset_mod += cd->rep_len - len;
 
 			cd->end = cd->start + cd->rep_len - 1;
 			cd->rep_len = len;
-			g_free (cd->v_string);
-			cd->v_string = rep_data;
+			g_bytes_unref (cd->v_string);
+			cd->v_string = g_steal_pointer (&rep_data);
 
 			break;
 		}
