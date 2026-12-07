@@ -41,7 +41,7 @@ enum
 };
 static GParamSpec *properties[N_PROPERTIES];
 
-static char *invalid_path_msg = N_("The file appears to have an invalid path.");
+static const char *invalid_path_msg = N_("The file appears to have an invalid path.");
 
 /**
  * HexBufferMmap:
@@ -74,7 +74,7 @@ struct _HexBufferMmap
 	GError *error;		/* no custom codes; use codes from errno */
 	int last_errno;		/* cache in case we need to re-report errno error. */
 
-	char *data;			/* buffer for modification and info */
+	guint8 *data;		/* buffer for modification and info */
 	gint64 payload;
 	gint64 mapped;
 	size_t gap;
@@ -134,11 +134,10 @@ hex_buffer_mmap_get_property (GObject *object,
 	switch (property_id)
 	{
 		case PROP_FILE:
-			g_value_set_object (value, self->file);
+			g_value_set_object (value, hex_buffer_mmap_get_file (buf));
 			break;
 
 		default:
-			/* We don't have any other property... */
 			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
 			break;
 	}
@@ -293,7 +292,7 @@ static gboolean
 hex_buffer_mmap_resize (HexBufferMmap *self, gint64 payload_bytes)
 {
 	void *p = NULL;
-	char *old = self->data;
+	guint8 *old = self->data;
 	int fd;
 	int mapflags = 0;
 	gint64 map_bytes = payload_bytes;
@@ -411,8 +410,7 @@ done:
 		bytes = self->payload - offset;		\
 
 static size_t
-hex_buffer_mmap_raw (HexBufferMmap *self,
-		char **out, gint64 offset, size_t bytes)
+hex_buffer_mmap_raw (HexBufferMmap *self, const guint8 **out, gint64 offset, size_t bytes)
 {
 	g_assert (HEX_IS_BUFFER_MMAP (self));
 	g_assert (out != NULL);
@@ -526,26 +524,26 @@ hex_buffer_mmap_insert (HexBufferMmap *self,
 	return bytes;
 }
 
-static char *
-hex_buffer_mmap_get_data (HexBuffer *buf,
-		gint64 offset,
-		size_t len)
+static GBytes *
+hex_buffer_mmap_get_data (HexBuffer *buf, gint64 offset, size_t len)
 {
 	HexBufferMmap *self = HEX_BUFFER_MMAP (buf);
-	char *data;
+	GBytes *bytes;
+	g_autofree guint8 *data = NULL;
 
-	data = g_malloc (len);
+	data = g_malloc0 (len);
 	hex_buffer_mmap_copy_data (self, data, offset, len);
 
-	return data;
+	bytes = g_bytes_new_take (g_steal_pointer (&data), len);
+
+	return bytes;
 }
 
-static char
-hex_buffer_mmap_get_byte (HexBuffer *buf,
-		gint64 offset)
+static guint8
+hex_buffer_mmap_get_byte (HexBuffer *buf, gint64 offset)
 {
 	HexBufferMmap *self = HEX_BUFFER_MMAP (buf);
-	char *cp;
+	const guint8 *cp = NULL;
 
 	if (hex_buffer_mmap_raw (self, &cp, offset, 1))
 		return cp[0];
@@ -736,54 +734,11 @@ hex_buffer_mmap_read (HexBuffer *buf)
 }
 
 static gboolean
-hex_buffer_mmap_read_finish (HexBuffer *buf,
-		GAsyncResult *result,
-		GError **error)
+hex_buffer_mmap_set_data (HexBuffer *buf, gint64 offset, GBytes *data, size_t rep_len)
 {
 	HexBufferMmap *self = HEX_BUFFER_MMAP (buf);
-
-	g_return_val_if_fail (g_task_is_valid (result, G_OBJECT(self)), FALSE);
-
-	return g_task_propagate_boolean (G_TASK(result), error);
-}
-
-static void
-hex_buffer_mmap_read_thread (GTask *task,
-		gpointer source_object,
-		gpointer task_data,
-		GCancellable *cancellable)
-{
-	HexBufferMmap *self = HEX_BUFFER_MMAP (source_object);
-	gboolean success;
-
-	success = hex_buffer_mmap_read (HEX_BUFFER(self));
-	if (success)
-		g_task_return_boolean (task, TRUE);
-	else
-		g_task_return_error (task, self->error);
-}
-
-static void
-hex_buffer_mmap_read_async (HexBuffer *buf,
-		GCancellable *cancellable,
-		GAsyncReadyCallback callback,
-		gpointer user_data)
-{
-	HexBufferMmap *self = HEX_BUFFER_MMAP (buf);
-	GTask *task;
-
-	task = g_task_new (self, cancellable, callback, user_data);
-	g_task_run_in_thread (task, hex_buffer_mmap_read_thread);
-	g_object_unref (task);	/* _run_in_thread takes a ref */
-}
-
-static gboolean hex_buffer_mmap_set_data (HexBuffer *buf,
-		gint64 offset,
-		size_t len,
-		size_t rep_len,
-		char *data)
-{
-	HexBufferMmap *self = HEX_BUFFER_MMAP (buf);
+	size_t len = 0;
+	const guint8 *in = data ? g_bytes_get_data (data, &len) : NULL;
 
 	if (offset > self->payload)
 	{
@@ -791,18 +746,17 @@ static gboolean hex_buffer_mmap_set_data (HexBuffer *buf,
 		return FALSE;
 	}
 
-	hex_buffer_mmap_insert (self, data, offset, len);
+	hex_buffer_mmap_insert (self, in, offset, len);
 	hex_buffer_mmap_delete (self, offset + len, rep_len);
 
 	return TRUE;
 }
 
 static gboolean
-hex_buffer_mmap_write_to_file (HexBuffer *buf,
-		GFile *file)
+hex_buffer_mmap_write_to_file (HexBuffer *buf, GFile *file)
 {
 	HexBufferMmap *self = HEX_BUFFER_MMAP (buf);
-	char *raw;
+	const guint8 *raw;
 	gboolean retval;
 
 	g_return_val_if_fail (G_IS_FILE (file), FALSE);
@@ -811,7 +765,7 @@ hex_buffer_mmap_write_to_file (HexBuffer *buf,
 
 	g_clear_error (&self->error);
 	retval = g_file_replace_contents (file,
-		/* const char* contents, */			raw,	
+		/* const char* contents, */			(const char *) raw,
 		/* gsize length, */					self->payload,
 		/* const char* etag, */				NULL,
 		/* gboolean make_backup, */			FALSE,
@@ -821,51 +775,6 @@ hex_buffer_mmap_write_to_file (HexBuffer *buf,
 		/* GError** error */				&self->error);
 
 	return retval;
-}
-
-static gboolean
-hex_buffer_mmap_write_to_file_finish (HexBuffer *buf,
-		GAsyncResult *result,
-		GError **error)
-{
-	HexBufferMmap *self = HEX_BUFFER_MMAP (buf);
-
-	g_return_val_if_fail (g_task_is_valid (result, G_OBJECT(self)), FALSE);
-
-	return g_task_propagate_boolean (G_TASK(result), error);
-}
-
-static void
-hex_buffer_mmap_write_thread (GTask *task,
-		gpointer source_object,
-		gpointer task_data,
-		GCancellable *cancellable)
-{
-	HexBufferMmap *self = HEX_BUFFER_MMAP (source_object);
-	GFile *file = G_FILE (task_data);
-	gboolean success;
-
-	success = hex_buffer_mmap_write_to_file (HEX_BUFFER(self), file);
-	if (success)
-		g_task_return_boolean (task, TRUE);
-	else
-		g_task_return_error (task, self->error);
-}
-
-static void
-hex_buffer_mmap_write_to_file_async (HexBuffer *buf,
-		GFile *file,
-		GCancellable *cancellable,
-		GAsyncReadyCallback callback,
-		gpointer user_data)
-{
-	HexBufferMmap *self = HEX_BUFFER_MMAP (buf);
-	GTask *task;
-
-	task = g_task_new (self, cancellable, callback, user_data);
-	g_task_set_task_data (task, file, NULL);
-	g_task_run_in_thread (task, hex_buffer_mmap_write_thread);
-	g_object_unref (task);	/* _run_in_thread takes a ref */
 }
 
 /* PUBLIC FUNCTIONS */
@@ -908,10 +817,6 @@ hex_buffer_mmap_iface_init (HexBufferInterface *iface)
 	iface->get_file = hex_buffer_mmap_get_file;
 	iface->set_file = hex_buffer_mmap_set_file;
 	iface->read = hex_buffer_mmap_read;
-	iface->read_async = hex_buffer_mmap_read_async;
-	iface->read_finish = hex_buffer_mmap_read_finish;
 	iface->write_to_file = hex_buffer_mmap_write_to_file;
-	iface->write_to_file_async = hex_buffer_mmap_write_to_file_async;
-	iface->write_to_file_finish = hex_buffer_mmap_write_to_file_finish;
 	iface->get_payload_size = hex_buffer_mmap_get_payload_size;
 }

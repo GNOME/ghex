@@ -59,10 +59,6 @@ delete_selection_in_doc (HexTextEditable *self)
 	return TRUE;
 }
 
-// FIXME - I don't think I care for this approach.
-#define ZEROS_BUFSIZ 512
-static const char zeros[ZEROS_BUFSIZ] = {0};
-
 static gboolean
 zero_selection_in_doc (HexTextEditable *self)
 {
@@ -76,26 +72,13 @@ zero_selection_in_doc (HexTextEditable *self)
 	const gsize len = hex_highlight_get_n_selected (highlight);
 	gsize written = 0;
 	gint64 i = -1;
+	g_autoptr(GBytes) zeros = NULL;
 	g_autoptr(GListModel) change_list = NULL;
 
 	g_assert (len != 0);
 
-	i = hex_selection_get_start_offset (selection);
-	g_assert (i >= 0);
-
-	change_list = hex_document_set_data_multi_start (document);
-
-	while (written < len)
-	{
-		size_t batch_size = len-written < ZEROS_BUFSIZ ? len-written : ZEROS_BUFSIZ;
-
-		hex_document_set_data_multi_add (document, change_list, i, batch_size, batch_size, zeros);
-
-		i += batch_size;
-		written += batch_size;
-	}
-
-	hex_document_set_data_multi_end (document, g_steal_pointer (&change_list), TRUE);
+	zeros = g_bytes_new_take (g_malloc0 (len), len);
+	hex_document_set_data (document, start_offset, zeros, len, TRUE);
 
 	hex_selection_collapse (selection, cursor_pos);
 
@@ -715,7 +698,7 @@ clamp_rep_len (HexTextEditable *self, size_t start_pos, size_t rep_len)
 }
 
 static void
-paste_set_data (HexTextEditable *self, char *data, gsize data_len)
+paste_set_data (HexTextEditable *self, const char *data, gsize data_len)
 {
 	HexDocument *document = hex_view_get_document (HEX_VIEW(self));
 	HexSelection *selection = hex_view_get_selection (HEX_VIEW(self));
@@ -724,8 +707,8 @@ paste_set_data (HexTextEditable *self, char *data, gsize data_len)
 	const gint64 cursor_pos = hex_selection_get_cursor_pos (selection);
 	gsize start_pos = hex_selection_get_cursor_pos (selection);
 	gboolean insert_mode = hex_view_get_insert_mode (HEX_VIEW(self));
-	gsize len = data_len;
 	gsize rep_len = 0;
+	g_autoptr(GBytes) bytes = g_bytes_new (data, data_len);
 
 	if (start_offset != end_offset)
 	{
@@ -738,26 +721,15 @@ paste_set_data (HexTextEditable *self, char *data, gsize data_len)
 		if (insert_mode)
 			rep_len = selection_len;
 		else
-			len = rep_len = MIN (selection_len, len);
+			rep_len = MIN (selection_len, data_len);
 	}
 
 	if (!insert_mode)
-		len = rep_len = clamp_rep_len (self, start_pos, len);
+		rep_len = clamp_rep_len (self, start_pos, data_len);
 
-	hex_document_set_data (document,
-			start_pos,
-			len,
-			/* rep_len is either:
-			 * 0 (insert w/o replacing),
-			 * len (delete and paste the same number of bytes),
-			 * or a different number (delete and paste an arbitrary number
-			 * of bytes)
-			 */
-			rep_len,
-			data,
-			TRUE);
+	hex_document_set_data (document, start_pos, bytes, rep_len, TRUE);
 
-	hex_selection_set_cursor_pos (selection, start_pos + len);
+	hex_selection_set_cursor_pos (selection, start_pos + data_len);
 }
 
 static void
@@ -803,7 +775,7 @@ paste_helper (HexTextEditable *self, GdkClipboard *clipboard)
 
 	if (have_hex_paste_data)
 	{
-		char *doc_data;
+		const char *doc_data;
 		size_t start_pos, len, rep_len;
 
 		g_debug("%s: We HAVE HexPasteData.", __func__);
@@ -843,13 +815,14 @@ hex_text_editable_copy_to_clipboard (HexTextEditable *self)
 	HexSelection *selection;
 	HexHighlight *highlight;
 	GdkClipboard *clipboard;
-	HexPasteData *paste;
-	GdkContentProvider *provider_union;
+	g_autoptr(HexPasteData) paste = NULL;
+	g_autoptr(GdkContentProvider) provider_union = NULL;
 	GdkContentProvider *provider_array[2];
 	gint64 start_pos;
-	gsize len;
-	char *doc_data;
-	char *string;
+	size_t len;
+	g_autoptr(GBytes) bytes = NULL;
+	const guint8 *doc_data;
+	g_autofree char *string = NULL;
 
 	g_return_if_fail (HEX_IS_TEXT_EDITABLE (self));
 
@@ -865,8 +838,8 @@ hex_text_editable_copy_to_clipboard (HexTextEditable *self)
 
 	/* Grab the raw data from the HexDocument. */
 	document = hex_view_get_document (HEX_VIEW(self));
-	doc_data = hex_buffer_get_data (hex_document_get_buffer (document),
-			start_pos, len);
+	bytes = hex_buffer_get_data (hex_document_get_buffer (document), start_pos, len);
+	doc_data = g_bytes_get_data (bytes, NULL);
 
 	/* Setup a union of HexPasteData and a plain C string */
 	paste = hex_paste_data_new (doc_data, len);

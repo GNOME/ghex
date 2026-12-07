@@ -3,7 +3,7 @@
  */
 /* hex-document-direct.c - `direct` implementation of the HexBuffer iface.
  *
- * Copyright © 2022 Logan Rathbone
+ * Copyright © 2022-2026 Logan Rathbone
  *
  * GHex is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License as
@@ -34,7 +34,7 @@ enum
 };
 static GParamSpec *properties[N_PROPERTIES];
 
-static char *invalid_path_msg = N_("The file appears to have an invalid path.");
+static const char *invalid_path_msg = N_("The file appears to have an invalid path.");
 
 /**
  * HexBufferDirect:
@@ -298,13 +298,12 @@ hex_buffer_direct_get_payload_size (HexBuffer *buf)
 	return self->payload;
 }
 
-static char *
-hex_buffer_direct_get_data (HexBuffer *buf,
-		gint64 offset,
-		size_t len)
+static GBytes *
+hex_buffer_direct_get_data (HexBuffer *buf, gint64 offset, size_t len)
 {
 	HexBufferDirect *self = HEX_BUFFER_DIRECT (buf);
-	char *data;
+	g_autofree char *data = NULL;
+	GBytes *bytes;
 
 	g_return_val_if_fail (self->fd != -1, NULL);
 
@@ -327,22 +326,26 @@ hex_buffer_direct_get_data (HexBuffer *buf,
 		}
 	}
 
-	return data;
+	bytes = g_bytes_new_take (g_steal_pointer (&data), len);
+
+	return bytes;
 }
 
-static char
-hex_buffer_direct_get_byte (HexBuffer *buf,
-		gint64 offset)
+static guint8
+hex_buffer_direct_get_byte (HexBuffer *buf, gint64 offset)
 {
 	HexBufferDirect *self = HEX_BUFFER_DIRECT (buf);
-	char *cp = NULL;
+	g_autoptr(GBytes) bytes = NULL;
 
-	cp = hex_buffer_direct_get_data (buf, offset, 1);
+	bytes = hex_buffer_direct_get_data (buf, offset, 1);
 
-	if (cp)
-		return cp[0];
-	else
-		return 0;
+	if (bytes)
+	{
+		const guint8 *data = g_bytes_get_data (bytes, NULL);
+		return data[0];
+	}
+
+	return 0;
 }
 
 /* transfer: none */
@@ -423,55 +426,11 @@ hex_buffer_direct_read (HexBuffer *buf)
 }
 
 static gboolean
-hex_buffer_direct_read_finish (HexBuffer *buf,
-		GAsyncResult *result,
-		GError **error)
+hex_buffer_direct_set_data (HexBuffer *buf, gint64 offset, GBytes *data_bytes, size_t rep_len)
 {
 	HexBufferDirect *self = HEX_BUFFER_DIRECT (buf);
-
-	g_return_val_if_fail (g_task_is_valid (result, G_OBJECT(self)), FALSE);
-
-	return g_task_propagate_boolean (G_TASK(result), error);
-}
-
-static void
-hex_buffer_direct_read_thread (GTask *task,
-		gpointer source_object,
-		gpointer task_data,
-		GCancellable *cancellable)
-{
-	HexBufferDirect *self = HEX_BUFFER_DIRECT (source_object);
-	gboolean success;
-
-	success = hex_buffer_direct_read (HEX_BUFFER(self));
-	if (success)
-		g_task_return_boolean (task, TRUE);
-	else
-		g_task_return_error (task, self->error);
-}
-
-static void
-hex_buffer_direct_read_async (HexBuffer *buf,
-		GCancellable *cancellable,
-		GAsyncReadyCallback callback,
-		gpointer user_data)
-{
-	HexBufferDirect *self = HEX_BUFFER_DIRECT (buf);
-	GTask *task;
-
-	task = g_task_new (self, cancellable, callback, user_data);
-	g_task_run_in_thread (task, hex_buffer_direct_read_thread);
-	g_object_unref (task);	/* _run_in_thread takes a ref */
-}
-
-static gboolean
-hex_buffer_direct_set_data (HexBuffer *buf,
-		gint64 offset,
-		size_t len,
-		size_t rep_len,
-		char *data)
-{
-	HexBufferDirect *self = HEX_BUFFER_DIRECT (buf);
+	size_t len;
+	const guint8 *data = g_bytes_get_data (data_bytes, &len);
 
 	if (rep_len != len)
 	{
@@ -483,7 +442,7 @@ hex_buffer_direct_set_data (HexBuffer *buf,
 	{
 		gboolean retval;
 		gint64 *ip = g_new (gint64, 1);
-		char *cp = g_new (char, 1);
+		guint8 *cp = g_new (guint8, 1);
 
 		*ip = offset + i;
 		*cp = data[i];
@@ -492,7 +451,7 @@ hex_buffer_direct_set_data (HexBuffer *buf,
 
 		if (! retval)	/* key already existed; replace */
 		{
-			char *tmp = NULL;
+			g_autofree char *tmp = NULL;
 
 			tmp = get_file_data (self, offset, 1);
 
@@ -504,7 +463,6 @@ hex_buffer_direct_set_data (HexBuffer *buf,
 			if (*tmp == *cp) {
 				g_hash_table_remove (self->changes, ip);
 			}
-			g_free (tmp);
 		}
 	}
 	return TRUE;
@@ -557,51 +515,6 @@ hex_buffer_direct_write_to_file (HexBuffer *buf,
 	return TRUE;
 }
 
-static gboolean
-hex_buffer_direct_write_to_file_finish (HexBuffer *buf,
-		GAsyncResult *result,
-		GError **error)
-{
-	HexBufferDirect *self = HEX_BUFFER_DIRECT (buf);
-
-	g_return_val_if_fail (g_task_is_valid (result, G_OBJECT(self)), FALSE);
-
-	return g_task_propagate_boolean (G_TASK(result), error);
-}
-
-static void
-hex_buffer_direct_write_thread (GTask *task,
-		gpointer source_object,
-		gpointer task_data,
-		GCancellable *cancellable)
-{
-	HexBufferDirect *self = HEX_BUFFER_DIRECT (source_object);
-	GFile *file = G_FILE (task_data);
-	gboolean success;
-
-	success = hex_buffer_direct_write_to_file (HEX_BUFFER(self), file);
-	if (success)
-		g_task_return_boolean (task, TRUE);
-	else
-		g_task_return_error (task, self->error);
-}
-
-static void
-hex_buffer_direct_write_to_file_async (HexBuffer *buf,
-		GFile *file,
-		GCancellable *cancellable,
-		GAsyncReadyCallback callback,
-		gpointer user_data)
-{
-	HexBufferDirect *self = HEX_BUFFER_DIRECT (buf);
-	GTask *task;
-
-	task = g_task_new (self, cancellable, callback, user_data);
-	g_task_set_task_data (task, file, NULL);
-	g_task_run_in_thread (task, hex_buffer_direct_write_thread);
-	g_object_unref (task);	/* _run_in_thread takes a ref */
-}
-
 /* PUBLIC FUNCTIONS */
 
 /**
@@ -642,10 +555,6 @@ hex_buffer_direct_iface_init (HexBufferInterface *iface)
 	iface->get_file = hex_buffer_direct_get_file;
 	iface->set_file = hex_buffer_direct_set_file;
 	iface->read = hex_buffer_direct_read;
-	iface->read_async = hex_buffer_direct_read_async;
-	iface->read_finish = hex_buffer_direct_read_finish;
 	iface->write_to_file = hex_buffer_direct_write_to_file;
-	iface->write_to_file_async = hex_buffer_direct_write_to_file_async;
-	iface->write_to_file_finish = hex_buffer_direct_write_to_file_finish;
 	iface->get_payload_size = hex_buffer_direct_get_payload_size;
 }

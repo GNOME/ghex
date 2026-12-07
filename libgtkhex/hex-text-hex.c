@@ -327,7 +327,7 @@ hex_text_hex_format_line (HexText *ht, int line_num, gint64 line_start_offset, s
 	HexDocument *doc = hex_view_get_document (HEX_VIEW(self));
 	HexBuffer *buf = hex_document_get_buffer (doc);
 	g_autoptr(GString) gstr = g_string_new (NULL);
-	g_autofree guchar *line_data = hex_buffer_get_data (buf, line_start_offset, line_len);
+	g_autoptr(GBytes) line_bytes = hex_buffer_get_data (buf, line_start_offset, line_len);
 
 	g_string_append_printf (gstr, "<span font=\"%s\">", hex_view_get_font (HEX_VIEW(self)));
 
@@ -340,11 +340,15 @@ hex_text_hex_format_line (HexText *ht, int line_num, gint64 line_start_offset, s
 	}
 	else
 	{
-		g_assert (line_data != NULL);
+		const guint8 *line_data;
+
+		g_assert (line_bytes != NULL);
+
+		line_data = g_bytes_get_data (line_bytes, NULL);
 
 		for (size_t i = 0; i < line_len; ++i)
 		{
-			guchar character = line_data[i];
+			guint8 character = line_data[i];
 			g_autofree char *char_str = g_strdup_printf ("%02X", character);
 
 			if (self->fade_zeroes && character == 0)

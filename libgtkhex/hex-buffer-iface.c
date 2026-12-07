@@ -30,8 +30,8 @@
 /**
  * HexBuffer: 
  * 
- * #HexBuffer is an interface which can be implemented to act as a buffer
- * for [class@Hex.Document] data. This allows for a #HexDocument to be
+ * `HexBuffer` is an interface which can be implemented to act as a buffer
+ * for [class@Hex.Document] data. This allows for a `HexDocument` to be
  * manipulated by different backends.
  *
  * Once a file has been loaded into the buffer, it can be read, written
@@ -41,9 +41,9 @@
  * substantive data in the buffer, not counting items like padding, a gap,
  * etc. (all dependent upon the underlying implementation).
  *
- * Most clients who just want to create an spin up a #HexBuffer object should
+ * Most clients who just want to create an spin up a `HexBuffer` object should
  * look to the [func@Hex.Buffer.util_new] utility function as a starting
- * point, and then manipulate the returned #HexBuffer object with the methods
+ * point, and then manipulate the returned `HexBuffer` object with the methods
  * documented herein.
  */
 G_DEFINE_INTERFACE (HexBuffer, hex_buffer, G_TYPE_OBJECT)
@@ -53,12 +53,10 @@ hex_buffer_default_init (HexBufferInterface *iface)
 {
 	/**
 	 * HexBuffer:file:
-	 * This property is the file (as #GFile) being utilized by the buffer.
+	 * This property is the [iface@Gio.File] being utilized by the buffer.
 	 */
 	g_object_interface_install_property (iface,
-			g_param_spec_object ("file",
-				"File",
-				"File (as GFile) being utilized by the buffer",
+			g_param_spec_object ("file", NULL, NULL,
 				G_TYPE_FILE,
 				G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 }
@@ -72,13 +70,10 @@ hex_buffer_default_init (HexBufferInterface *iface)
  *
  * Get data of a particular size at a particular offset within the buffer.
  *
- * Returns: (transfer full): a pointer to the data requested, to be freed
- * with g_free().
+ * Returns: (transfer full): the data requested
  */
-char *
-hex_buffer_get_data (HexBuffer *self,
-		gint64 offset,
-		size_t len)
+GBytes *
+hex_buffer_get_data (HexBuffer *self, gint64 offset, size_t len)
 {
 	HexBufferInterface *iface;
 
@@ -95,12 +90,11 @@ hex_buffer_get_data (HexBuffer *self,
  * 
  * Get a single byte at a particular offset within the buffer.
  *
- * Returns: the 8-bit character located at `offset` within the payload, or
- * '\0'
+ * Returns: the 8-bit byte located at `offset` within the payload, or
+ *   '\0'
  */
-char
-hex_buffer_get_byte (HexBuffer *self,
-			gint64 offset)
+guint8
+hex_buffer_get_byte (HexBuffer *self, gint64 offset)
 {
 	HexBufferInterface *iface;
 
@@ -113,45 +107,44 @@ hex_buffer_get_byte (HexBuffer *self,
 
 /**
  * hex_buffer_set_data:
- * @offset: offset position of the data being requested within the payload
- * @len: size in bytes of the input data being provided
- * @rep_len: amount of bytes to replace/overwrite (if any)
- * @data: (array length=len) (element-type gint8): a pointer to
- *   the data being provided
+ * @offset: payload offset position for the data to be set
+ * @data: data to be set, or `NULL`
+ * @rep_len: number of bytes to replace/overwrite (if any)
  *
- * Set data at of the buffer at a particular offset, replacing some, all or
+ * Set @data at of the buffer at a particular offset, replacing some, all or
  * none of the existing data in the buffer as desired.
  *
- * As `data` will be copied to the recipient, it should be freed with
- * g_free() after being passed to this method, to avoid a memory leak.
+ * If @rep_len exceeds the size of @data, [iface@Hex.Buffer] implementations
+ * are required to pad the excess bytes with zeroes.
  *
- * Returns: %TRUE if the operation was successful; %FALSE otherwise.
+ * If @data is `NULL`, data no data will be added, and @rep_len bytes will be
+ * removed.
+ *
+ * This method is synchronous and may block.
+ *
+ * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
  */
 gboolean
-hex_buffer_set_data (HexBuffer *self,
-			gint64 offset,
-			size_t len,
-			size_t rep_len,
-			char *data)
+hex_buffer_set_data (HexBuffer *self, gint64 offset, GBytes *data, size_t rep_len)
 {
 	HexBufferInterface *iface;
 
 	g_return_val_if_fail (HEX_IS_BUFFER (self), FALSE);
+
 	iface = HEX_BUFFER_GET_IFACE (self);
 	g_return_val_if_fail (iface->set_data != NULL, FALSE);
 
-	return iface->set_data (self, offset, len, rep_len, data);
+	return iface->set_data (self, offset, data, rep_len);
 }
 
 /**
  * hex_buffer_set_file:
  * @file: (transfer full): the file to be utilized by the buffer
  *
- * Set the #GFile to be utilized by the buffer. Once it has been set,
- * you can read it into the buffer with [method@Hex.Buffer.read] or
- * [method@Hex.Buffer.read_async].
+ * Set the [iface@Gio.File] to be utilized by the buffer. Once it has been set,
+ * you can read it into the buffer with [method@Hex.Buffer.read].
  *
- * Returns: %TRUE if the operation was successful; %FALSE otherwise.
+ * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
  */
 gboolean
 hex_buffer_set_file (HexBuffer *self, GFile *file)
@@ -166,13 +159,33 @@ hex_buffer_set_file (HexBuffer *self, GFile *file)
 }
 
 /**
+ * hex_buffer_get_file:
+ *
+ * Returns: (transfer none): the [iface@Gio.File] set by
+ *    [method@Hex.Buffer.get_file], or `NULL`.
+ */
+GFile *
+hex_buffer_get_file (HexBuffer *self)
+{
+	HexBufferInterface *iface;
+
+	g_return_val_if_fail (HEX_IS_BUFFER (self), FALSE);
+	iface = HEX_BUFFER_GET_IFACE (self);
+	g_return_val_if_fail (iface->get_file != NULL, FALSE);
+
+	return iface->get_file (self);
+}
+
+/**
  * hex_buffer_read:
  *
- * Read the #GFile, previously set, into the buffer. This method will block
- * until the operation is complete. For a non-blocking version, use
- * [method@Hex.Buffer.read_async].
+ * Read the [iface@Gio.File], previously set, into the buffer. This method is
+ * synchronous and will block until the operation is complete.
  *
- * Returns: %TRUE if the operation was successful; %FALSE otherwise.
+ * It is a programmer error to call this function if the `GFile` has not yet
+ * been set via [method@Hex.Buffer.set_file].
+ *
+ * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
  */
 gboolean
 hex_buffer_read (HexBuffer *self)
@@ -180,72 +193,23 @@ hex_buffer_read (HexBuffer *self)
 	HexBufferInterface *iface;
 
 	g_return_val_if_fail (HEX_IS_BUFFER (self), FALSE);
+
 	iface = HEX_BUFFER_GET_IFACE (self);
 	g_return_val_if_fail (iface->read != NULL, FALSE);
+
+	g_return_val_if_fail (hex_buffer_get_file (self) != NULL, FALSE);
 
 	return iface->read (self);
 }
 
 /**
- * hex_buffer_read_async:
- * @cancellable: (nullable): a #GCancellable
- * @callback: (scope async): function to be called when the operation is
- *   complete
- *
- * Read the #GFile, previously set, into the buffer. This is the non-blocking
- * version of [method@Hex.Buffer.read].
- */
-void
-hex_buffer_read_async (HexBuffer *self,
-			GCancellable *cancellable,
-			GAsyncReadyCallback callback,
-			gpointer user_data)
-{
-	HexBufferInterface *iface;
-
-	g_return_if_fail (HEX_IS_BUFFER (self));
-	iface = HEX_BUFFER_GET_IFACE (self);
-	g_return_if_fail (iface->read_async != NULL);
-
-	iface->read_async (self, cancellable, callback, user_data);
-}
-
-/**
- * hex_buffer_read_finish:
- * @result: result of the task
- * @error: (nullable): optional pointer to a #GError object to populate with
- *   any error returned by the task
- *
- * Obtain the result of a completed file read operation.
- *
- * This method is typically called from the #GAsyncReadyCallback function
- * passed to [method@Hex.Buffer.read_async] to obtain the result of the
- * operation.
- *
- * Returns: %TRUE if the operation was successful; %FALSE otherwise.
- */
-gboolean
-hex_buffer_read_finish (HexBuffer *self,
-		GAsyncResult *result,
-		GError **error)
-{
-	HexBufferInterface *iface;
-
-	g_return_val_if_fail (HEX_IS_BUFFER (self), FALSE);
-	iface = HEX_BUFFER_GET_IFACE (self);
-	g_return_val_if_fail (iface->read_finish != NULL, FALSE);
-
-	return iface->read_finish (self, result, error);
-}
-
-/**
  * hex_buffer_write_to_file:
- * @file: #GFile to write to
+ * @file: file to write to
  *
- * Write the buffer to the #GFile specified. This operation will block. For a
- * non-blocking version, use [method@Hex.Buffer.write_to_file_async].
+ * Write the buffer to the [iface@Gio.File] specified. This operation is
+ * synchronous and will block.
  *
- * Returns: %TRUE if the operation was successful; %FALSE otherwise.
+ * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
  */
 gboolean
 hex_buffer_write_to_file (HexBuffer *self, GFile *file)
@@ -253,64 +217,12 @@ hex_buffer_write_to_file (HexBuffer *self, GFile *file)
 	HexBufferInterface *iface;
 
 	g_return_val_if_fail (HEX_IS_BUFFER (self), FALSE);
+	g_return_val_if_fail (G_IS_FILE (file), FALSE);
+
 	iface = HEX_BUFFER_GET_IFACE (self);
 	g_return_val_if_fail (iface->write_to_file != NULL, FALSE);
 
 	return iface->write_to_file (self, file);
-}
-
-/**
- * hex_buffer_write_to_file_async:
- * @file: #GFile to write to
- * @cancellable: (nullable): a #GCancellable
- * @callback: (scope async): function to be called when the operation is
- *   complete
- *
- * Write the buffer to the #GFile specified. This is the non-blocking
- * version of [method@Hex.Buffer.write_to_file].
- */
-void
-hex_buffer_write_to_file_async (HexBuffer *self,
-		GFile *file,
-		GCancellable *cancellable,
-		GAsyncReadyCallback callback,
-		gpointer user_data)
-{
-	HexBufferInterface *iface;
-
-	g_return_if_fail (HEX_IS_BUFFER (self));
-	iface = HEX_BUFFER_GET_IFACE (self);
-	g_return_if_fail (iface->write_to_file_async != NULL);
-
-	iface->write_to_file_async (self, file, cancellable, callback, user_data);
-}
-
-/**
- * hex_buffer_write_to_file_finish:
- * @result: result of the task
- * @error: (nullable): optional pointer to a #GError object to populate with
- *   any error returned by the task
- *
- * Obtain the result of a completed write-to-file operation.
- *
- * This method is typically called from the #GAsyncReadyCallback function
- * passed to [method@Hex.Buffer.write_to_file_async] to obtain the result of
- * the operation.
- *
- * Returns: %TRUE if the operation was successful; %FALSE otherwise.
- */
-gboolean
-hex_buffer_write_to_file_finish (HexBuffer *self,
-		GAsyncResult *result,
-		GError **error)
-{
-	HexBufferInterface *iface;
-
-	g_return_val_if_fail (HEX_IS_BUFFER (self), FALSE);
-	iface = HEX_BUFFER_GET_IFACE (self);
-	g_return_val_if_fail (iface->write_to_file_finish != NULL, FALSE);
-
-	return iface->write_to_file_finish (self, result, error);
 }
 
 /**
