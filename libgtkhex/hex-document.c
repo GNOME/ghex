@@ -1037,10 +1037,14 @@ hex_document_set_data_multi_end (HexDocument *doc, GListModel *change_list, gboo
 	g_return_if_fail (HEX_IS_DOCUMENT (doc));
 	g_return_if_fail (G_IS_LIST_STORE (store));
 
-	hex_document_changed_multi (doc, change_list, undoable);
+	if (! g_list_model_get_n_items (change_list))
+	{
+		g_debug ("%s: empty change list passed. Ignoring and returning.", __func__);
+		return;
+	}
 
-	if (g_list_model_get_n_items (change_list) > 0)
-		_hex_document_set_changed (doc, TRUE);
+	hex_document_changed_multi (doc, change_list, undoable);
+	_hex_document_set_changed (doc, TRUE);
 }
 
 /**
