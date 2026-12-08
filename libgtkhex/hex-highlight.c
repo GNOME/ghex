@@ -235,8 +235,8 @@ _hex_highlight_compare_func (gconstpointer a, gconstpointer b, gpointer user_dat
 gboolean
 hex_highlight_equal (gconstpointer a, gconstpointer b)
 {
-	const HexHighlight *hl_a = a;
-	const HexHighlight *hl_b = b;
+	HexHighlight *hl_a = (void *) a;
+	HexHighlight *hl_b = (void *) b;
 
 	g_return_val_if_fail (HEX_IS_HIGHLIGHT (hl_a), FALSE);
 	g_return_val_if_fail (HEX_IS_HIGHLIGHT (hl_b), FALSE);
@@ -247,7 +247,7 @@ hex_highlight_equal (gconstpointer a, gconstpointer b)
 guint
 hex_highlight_hash (gconstpointer ptr)
 {
-	const HexHighlight *self = ptr;
+	HexHighlight *self = (void *) ptr;
 
 	g_return_val_if_fail (HEX_IS_HIGHLIGHT (self), 0);
 
