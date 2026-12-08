@@ -1,7 +1,5 @@
 // vim: linebreak breakindent breakindentopt=shift\:4
 
-#define G_LOG_DOMAIN "hex-widget"
-
 #include "hex-widget.h"
 
 #include "hex-private-common.h"
