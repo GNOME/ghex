@@ -598,6 +598,8 @@ hex_document_set_file (HexDocument *doc, GFile *file)
 	                        doc,
 	                        G_CONNECT_SWAPPED);
 
+	g_object_notify_by_pspec (G_OBJECT(doc), properties[PROP_GFILE]);
+
 	return TRUE;
 }
 
