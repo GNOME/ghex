@@ -831,6 +831,8 @@ replace_all_fiber (gpointer user_data)
 	g_signal_handlers_disconnect_by_data (self->auto_highlight, self);
 
 	_ghex_search_bar_set_busy (self, TRUE);
+	_ghex_search_bar_set_auto_highlight (self, NULL);
+	ghex_search_bar_set_selected_highlight (self, 0);
 
 	dex_clear (&self->replace_all_cancellable);
 	self->replace_all_cancellable = dex_cancellable_new ();
@@ -848,8 +850,6 @@ replace_all_fiber (gpointer user_data)
 	retval = dex_await_boolean (g_steal_pointer (&future), &error);
 
 	_ghex_search_bar_set_busy (self, FALSE);
-	_ghex_search_bar_set_auto_highlight (self, NULL);
-	ghex_search_bar_set_selected_highlight (self, 0);
 
 	ghex_search_bar_refresh_query (self);
 
