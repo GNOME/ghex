@@ -1,10 +1,9 @@
 // vim: linebreak breakindent breakindentopt=shift\:4
 
-#define G_LOG_DOMAIN "hex-text-editable"
-
-#include "gtkhex-paste-data.h"
 #include "hex-text-editable.h"
+
 #include "hex-text-common.h"
+#include "gtkhex-paste-data.h"
 #include "util.h"
 
 #define SCROLL_TIMEOUT 100

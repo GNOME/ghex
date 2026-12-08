@@ -1,7 +1,5 @@
 // vim: linebreak breakindent breakindentopt=shift\:4
 
-#define G_LOG_DOMAIN "hex-text-offsets"
-
 #include "hex-text-offsets.h"
 
 #define DEFAULT_OFFSET_CPL	8
