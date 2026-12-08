@@ -52,6 +52,8 @@ struct _GHexSearchBar
 
 	DexCancellable *replace_all_cancellable;
 
+	gboolean refresh_pending;
+
 	/* From template: */
 
 	/* direct parent; otherwise unused */
@@ -356,6 +358,12 @@ ghex_search_bar_refresh_query (GHexSearchBar *self)
 	g_autoptr(HexAutoHighlight) auto_highlight = NULL;
 
 	g_assert (GHEX_IS_SEARCH_BAR (self));
+
+	if (self->refresh_pending)
+	{
+		g_debug ("%s: Refresh already pending. Returning.", __func__);
+		return;
+	}
 
 	search_entry_doc = hex_view_get_document (self->search_entry);
 
@@ -800,8 +808,6 @@ replace_one_action (GSimpleAction *action, GVariant *parameter, gpointer user_da
 	g_assert (self->selected_highlight != 0);
 
 	replace_selected_highlight (self);
-
-	ghex_search_bar_refresh_query (self);
 }
 
 static DexFuture *
