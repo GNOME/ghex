@@ -793,6 +793,8 @@ replace_selected_highlight (GHexSearchBar *self)
 	hl_list = hex_auto_highlight_get_highlights (self->auto_highlight);
 	highlight_idx = self->selected_highlight - 1;
 
+	ghex_search_bar_set_selected_highlight (self, 0);
+
 	replace_highlight_at_idx (self, hl_list, highlight_idx);
 }
 
