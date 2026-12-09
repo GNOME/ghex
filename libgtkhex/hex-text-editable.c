@@ -149,17 +149,6 @@ redo_action (GSimpleAction *action, GVariant *parameter, gpointer user_data)
 }
 
 static void
-update_geometry_cb (HexTextEditable *self)
-{
-	HexTextEditablePrivate *priv = hex_text_editable_get_instance_private (self);
-	GtkSpinButton *cpl_spinbtn = g_object_get_data (G_OBJECT(priv->geometry_popover), "cpl_spinbtn");
-	GtkCheckButton *auto_geometry_checkbtn = g_object_get_data (G_OBJECT(priv->geometry_popover), "auto_geometry_checkbtn");
-
-	if (! hex_view_get_auto_geometry (HEX_VIEW(self)))
-		hex_view_set_cpl (HEX_VIEW(self), gtk_spin_button_get_value (cpl_spinbtn));
-}
-
-static void
 geometry_popover_action (HexTextEditable *self)
 {
 	HexTextEditablePrivate *priv = hex_text_editable_get_instance_private (self);
