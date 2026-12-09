@@ -33,7 +33,6 @@
 
 #include <gtk/gtk.h>
 
-#include "gtkhex-paste-data.h"
 #include "hex-auto-highlight.h"
 #include "hex-buffer-iface.h"
 #include "hex-buffer-malloc.h"

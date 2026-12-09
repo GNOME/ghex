@@ -3,7 +3,6 @@
 #include "hex-text-editable.h"
 
 #include "hex-text-common.h"
-#include "gtkhex-paste-data.h"
 #include "util.h"
 
 #define SCROLL_TIMEOUT 100
@@ -686,7 +685,7 @@ clamp_rep_len (HexTextEditable *self, size_t start_pos, size_t rep_len)
 }
 
 static void
-paste_set_data (HexTextEditable *self, const char *data, gsize data_len)
+paste_set_data (HexTextEditable *self, const guint8 *data, size_t data_len)
 {
 	HexDocument *document = hex_view_get_document (HEX_VIEW(self));
 	HexSelection *selection = hex_view_get_selection (HEX_VIEW(self));
@@ -733,13 +732,12 @@ plaintext_paste_received_cb (GObject *source_object,
 	g_assert (HEX_IS_TEXT_EDITABLE (self));
 	g_assert (GDK_IS_CLIPBOARD (clipboard));
 
-	g_debug ("%s: We DON'T have HexPasteData. Falling back to plaintext paste",
-			__func__);
+	g_debug ("%s: We DON'T have GBytes. Falling back to plaintext paste", __func__);
 
 	text = gdk_clipboard_read_text_finish (clipboard, result, &error);
 
 	if (text)
-		paste_set_data (self, text, strlen(text));
+		paste_set_data (self, (guint8 *) text, strlen (text));
 	else
 		g_critical ("Error pasting text: %s", error->message);
 }
@@ -748,29 +746,31 @@ static void
 paste_helper (HexTextEditable *self, GdkClipboard *clipboard)
 {
 	GdkContentProvider *content;
-	GValue value = G_VALUE_INIT;
-	HexPasteData *paste;
-	gboolean have_hex_paste_data = FALSE;
+	g_auto(GValue) value = G_VALUE_INIT;
+	GBytes *paste_bytes = NULL;
+	gboolean have_gbytes = FALSE;
+	g_autoptr(GError) error = NULL;
 
 	content = gdk_clipboard_get_content (clipboard);
-	g_value_init (&value, HEX_TYPE_PASTE_DATA);
+	g_value_init (&value, G_TYPE_BYTES);
 
-	/* If the clipboard contains our special HexPasteData, we'll use it.
+	/* If the clipboard contains GBytes, we'll use it.
 	 * If not, just fall back to plaintext.
 	 */
-	have_hex_paste_data = content ?
-		gdk_content_provider_get_value (content, &value, NULL) : FALSE;
+	have_gbytes = content ? gdk_content_provider_get_value (content, &value, &error) : FALSE;
 
-	if (have_hex_paste_data)
+	if (error)
+		g_debug ("%s: error->message", __func__);
+
+	if (have_gbytes)
 	{
-		const char *doc_data;
-		size_t start_pos, len, rep_len;
+		const guint8 *doc_data;
+		size_t len;
 
-		g_debug("%s: We HAVE HexPasteData.", __func__);
+		g_debug ("%s: We HAVE GBytes.", __func__);
 
-		paste = HEX_PASTE_DATA(g_value_get_object (&value));
-		doc_data = hex_paste_data_get_doc_data (paste);
-		len = hex_paste_data_get_elems (paste);
+		paste_bytes = g_value_get_boxed (&value);
+		doc_data = g_bytes_get_data (paste_bytes, &len);
 
 		paste_set_data (self, doc_data, len);
 	}
@@ -803,14 +803,11 @@ hex_text_editable_copy_to_clipboard (HexTextEditable *self)
 	HexSelection *selection;
 	HexHighlight *highlight;
 	GdkClipboard *clipboard;
-	g_autoptr(HexPasteData) paste = NULL;
 	g_autoptr(GdkContentProvider) provider_union = NULL;
-	GdkContentProvider *provider_array[2];
+	GdkContentProvider *provider_array[2] = {NULL};
 	gint64 start_pos;
 	size_t len;
 	g_autoptr(GBytes) bytes = NULL;
-	const guint8 *doc_data;
-	g_autofree char *string = NULL;
 
 	g_return_if_fail (HEX_IS_TEXT_EDITABLE (self));
 
@@ -824,22 +821,16 @@ hex_text_editable_copy_to_clipboard (HexTextEditable *self)
 
 	g_return_if_fail (len);
 
-	/* Grab the raw data from the HexDocument. */
+	/* Grab the data from the HexDocument as GBytes */
 	document = hex_view_get_document (HEX_VIEW(self));
 	bytes = hex_buffer_get_data (hex_document_get_buffer (document), start_pos, len);
-	doc_data = g_bytes_get_data (bytes, NULL);
 
-	/* Setup a union of HexPasteData and a plain C string */
-	paste = hex_paste_data_new (doc_data, len);
-	g_return_if_fail (HEX_IS_PASTE_DATA(paste));
-	string = hex_paste_data_get_string (paste);
+	/* Setup a union of GBytes and a plain C string */
 
-	provider_array[0] =
-		gdk_content_provider_new_typed (HEX_TYPE_PASTE_DATA, paste);
-	provider_array[1] =
-		gdk_content_provider_new_typed (G_TYPE_STRING, string);
+	provider_array[0] = gdk_content_provider_new_typed (G_TYPE_BYTES, bytes);
+	provider_array[1] = gdk_content_provider_new_typed (G_TYPE_STRING, g_bytes_get_data (bytes, NULL));
 
-	provider_union = gdk_content_provider_new_union (provider_array, 2);
+	provider_union = gdk_content_provider_new_union (provider_array, G_N_ELEMENTS (provider_array));
 
 	/* Finally, set our content to our newly created union. */
 	gdk_clipboard_set_content (clipboard, provider_union);

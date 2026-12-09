@@ -182,23 +182,22 @@ ghex_mime_sub_type_label_new (GHexKnownMimeSubType *known_sub_type)
  */
 /* Transfer: full */
 static char *
-hex_paste_data_to_delimited_hex (HexPasteData *hex_paste_data)
+gbytes_to_delimited_hex (GBytes *bytes)
 {
 	g_autoptr(GString) buf = NULL;
-	const char *doc_data = NULL;
-	int elems;
+	const guint8 *doc_data = NULL;
+	size_t len = 0;
 
-	g_return_val_if_fail (HEX_IS_PASTE_DATA (hex_paste_data), NULL);
+	g_return_val_if_fail (bytes != NULL, NULL);
 
 	buf = g_string_new (NULL);
-	doc_data = hex_paste_data_get_doc_data (hex_paste_data);
-	elems = hex_paste_data_get_elems (hex_paste_data);
+	doc_data = g_bytes_get_data (bytes, &len);
 
-	for (int i = 0; i < elems; ++i)
+	for (int i = 0; i < len; ++i)
 	{
-		g_string_append_printf (buf, "%.2X", (guchar)doc_data[i]);
+		g_string_append_printf (buf, "%.2X", doc_data[i]);
 
-		if (i < elems - 1)
+		if (i < len - 1)
 			g_string_append_c (buf, ' ');
 	}
 
@@ -349,7 +348,7 @@ _ghex_clipboard_dialog_delimited_hex_copy (GHexClipboardDialog *self)
 	g_autoptr(GError) error = NULL;
 	g_autofree char *hex_str = NULL;
 	gboolean got_val = FALSE;
-	HexPasteData *hex_paste_data = NULL;
+	GBytes *bytes = NULL;
 	GHexClipboardDialogPrivate *priv;
 	HexTextEditable *hte;
 
@@ -366,13 +365,12 @@ _ghex_clipboard_dialog_delimited_hex_copy (GHexClipboardDialog *self)
 	hte = HEX_TEXT_EDITABLE (hex_widget_get_hex_display (priv->hex));
 	clipboard = gtk_widget_get_clipboard (GTK_WIDGET(priv->hex));
 
-	/* Save selection to clipboard as HexPasteData */
 	hex_text_editable_copy_to_clipboard (hte);
 
 	provider = gdk_clipboard_get_content (clipboard);
 	g_return_if_fail (GDK_IS_CONTENT_PROVIDER(provider));
 
-	g_value_init (&value, HEX_TYPE_PASTE_DATA);
+	g_value_init (&value, G_TYPE_BYTES);
 	got_val = gdk_content_provider_get_value (provider, &value, &error);
 	if (!got_val)
 	{
@@ -381,9 +379,9 @@ _ghex_clipboard_dialog_delimited_hex_copy (GHexClipboardDialog *self)
 		return;
 	}
 
-	hex_paste_data = HEX_PASTE_DATA(g_value_get_object (&value));
+	bytes = g_value_get_boxed (&value);
 
-	hex_str = hex_paste_data_to_delimited_hex (hex_paste_data);
+	hex_str = gbytes_to_delimited_hex (bytes);
 
 	if (hex_str)
 		gdk_clipboard_set_text (clipboard, hex_str);
@@ -608,9 +606,9 @@ populate_paste_special_listbox (GHexClipboardDialog *self)
 	GdkClipboard *clipboard;
 	GdkContentProvider *provider;
 	GdkContentFormats *formats;
-	GValue value = G_VALUE_INIT;
+	g_auto(GValue) value = G_VALUE_INIT;
 	g_autoptr(GError) error = NULL;
-	gboolean have_hex_paste_data = FALSE;
+	gboolean have_gbytes = FALSE;
 	const char * const * mime_types;
 
 	g_assert (MIME_HASH != NULL);
@@ -629,7 +627,7 @@ populate_paste_special_listbox (GHexClipboardDialog *self)
 	provider = gdk_clipboard_get_content (clipboard);
 
 	/* Get all available formats (this will include both known GTypes (such
-	 * as our HexPasteData) _and_ other MIME types. */
+	 * as our GBytes) _and_ other MIME types. */
 	formats = gdk_clipboard_get_formats (clipboard);
 
 	g_debug("%s: formats: %s",
@@ -639,11 +637,20 @@ populate_paste_special_listbox (GHexClipboardDialog *self)
 	mime_types = gdk_content_formats_get_mime_types (formats, NULL);
 	g_assert (mime_types != NULL);
 
-	g_value_init (&value, HEX_TYPE_PASTE_DATA);
-	have_hex_paste_data = GDK_IS_CONTENT_PROVIDER (provider) &&
-		gdk_content_provider_get_value (provider, &value, &error);
+	g_value_init (&value, G_TYPE_BYTES);
+	have_gbytes = provider && gdk_content_provider_get_value (provider, &value, &error);
 
-	if (have_hex_paste_data)
+	if G_UNLIKELY (error)
+	{
+		g_autofree char *errmsg = g_strdup_printf ("%s\n\n%s",
+				_("An error occurred while trying to obtain clipboard data:"), error->message);
+
+		ghex_display_dialog (GTK_WINDOW(self), errmsg);
+
+		return;
+	}
+
+	if (have_gbytes)
 	{
 		GtkWidget *hex_paste_data_label = create_hex_paste_data_label ();
 
@@ -689,7 +696,7 @@ populate_copy_special_listbox (GHexClipboardDialog *self)
 
 	gtk_list_box_remove_all (priv->listbox);
 
-	/* We always give the option to copy to HexPasteData. */
+	/* We always give the option to copy to GHex Paste Data (GBytes). */
 
 	hex_paste_data_label = create_hex_paste_data_label ();
 	gtk_list_box_append (priv->listbox, hex_paste_data_label);

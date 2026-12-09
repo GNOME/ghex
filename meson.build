@@ -86,6 +86,7 @@ test_c_args = [
   '-Wunused',
   '-fno-strict-aliasing',
   ['-Werror=format-security', '-Werror=format=2'],
+  '-Wno-deprecated-declarations',
 ]
 if get_option('buildtype') != 'plain'
   test_c_args += '-fstack-protector-strong'

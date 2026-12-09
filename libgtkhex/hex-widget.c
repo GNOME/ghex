@@ -3,7 +3,6 @@
 #include "hex-widget.h"
 
 #include "hex-private-common.h"
-#include "gtkhex-paste-data.h"
 #include "hex-highlight-private.h"
 #include "hex-auto-highlight-private.h"
 #include "hex-text-offsets.h"

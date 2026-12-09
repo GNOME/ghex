@@ -19,7 +19,6 @@ configure_file(
 
 libgtkhex_sources = [
   'gtkhex.c',
-  'gtkhex-paste-data.c',
   'hex-auto-highlight.c',
   'hex-buffer-iface.c',
   'hex-buffer-malloc.c',
@@ -48,7 +47,6 @@ libgtkhex_res = gnome.compile_resources('libgtkhex-resources',
 
 libgtkhex_headers = [
   'gtkhex.h',
-  'gtkhex-paste-data.h',
   'hex-auto-highlight.h',
   'hex-buffer-iface.h',
   'hex-buffer-malloc.h',
