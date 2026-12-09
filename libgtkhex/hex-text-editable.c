@@ -2,7 +2,7 @@
 
 #include "hex-text-editable.h"
 
-#include "hex-text-common.h"
+#include "hex-text-common-private.h"
 #include "util.h"
 
 #define SCROLL_TIMEOUT 100

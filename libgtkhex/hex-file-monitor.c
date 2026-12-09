@@ -22,12 +22,7 @@
  * Original GHex Author: Jaka Mocnik
  */
 
-#include <stdio.h>
-
-#include "hex-file-monitor.h"
-
-#include <glib-object.h>
-#include <glib.h>
+#include "hex-file-monitor-private.h"
 
 struct _HexFileMonitor
 {
@@ -201,4 +196,3 @@ hex_file_monitor_class_init (HexFileMonitorClass *klass)
 
 	g_object_class_install_properties (gobject_class, N_PROPERTIES, properties);
 }
-

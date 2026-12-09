@@ -1,6 +1,6 @@
 /* vim: ts=4 sw=4 colorcolumn=80
  */
-/* hex-file-monitor.h - Declaration of file monitor object
+/* hex-file-monitor-private.h - Declaration of file monitor object
  *
  * Copyright © 2025 Jordan Christiansen
  *
@@ -22,8 +22,7 @@
  * Original GHex Author: Jaka Mocnik
  */
 
-#ifndef HEX_FILE_MONITOR_H
-#define HEX_FILE_MONITOR_H
+#pragma once
 
 #include <gio/gio.h>
 #include <glib-object.h>
@@ -39,5 +38,3 @@ gboolean hex_file_monitor_get_changed (HexFileMonitor *monitor);
 void hex_file_monitor_reset (HexFileMonitor *monitor);
 
 G_END_DECLS
-
-#endif /* HEX_FILE_MONITOR_H */

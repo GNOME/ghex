@@ -2,6 +2,8 @@
 
 #include "hex-text-offsets.h"
 
+#include "hex-text-private.h"
+
 #define DEFAULT_OFFSET_CPL	8
 
 enum

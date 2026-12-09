@@ -21,7 +21,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#include "hex-buffer-direct.h"
+#include "hex-buffer-direct-private.h"
 
 G_DEFINE_QUARK (hex-buffer-direct-error-quark, hex_buffer_direct_error)
 

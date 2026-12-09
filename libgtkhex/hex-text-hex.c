@@ -3,7 +3,8 @@
 #include "hex-text-hex.h"
 
 #include "hex-common.h"
-#include "hex-text-common.h"
+#include "hex-text-private.h"
+#include "hex-text-common-private.h"
 #include "util.h"
 
 #include "libgtkhex-enums.h"

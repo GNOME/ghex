@@ -28,7 +28,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#include "hex-buffer-mmap.h"
+#include "hex-buffer-mmap-private.h"
 
 G_DEFINE_QUARK (hex-buffer-mmap-error-quark, hex_buffer_mmap_error)
 

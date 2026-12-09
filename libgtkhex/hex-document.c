@@ -31,8 +31,9 @@
  */
 
 #include "hex-document.h"
-#include "hex-buffer-malloc.h"
-#include "hex-file-monitor.h"
+
+#include "hex-buffer-malloc-private.h"
+#include "hex-file-monitor-private.h"
 #include "hex-document-private.h"
 #include "hex-search-info-private.h"
 
@@ -44,7 +45,7 @@
 
 #include <glib/gi18n.h>
 
-#include <config.h>
+#include "config.h"
 
 static void hex_document_real_changed   (HexDocument *doc, GListModel *change_list, gboolean undoable);
 static void hex_document_real_redo      (HexDocument *doc);

@@ -23,9 +23,10 @@
  */
 
 #include "hex-buffer-iface.h"
-#include "hex-buffer-malloc.h"
 
-#include <config.h>
+#include "hex-buffer-malloc-private.h"
+
+#include "config.h"
 
 /**
  * HexBuffer: 

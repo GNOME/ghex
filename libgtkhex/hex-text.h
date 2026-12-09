@@ -9,13 +9,6 @@ G_BEGIN_DECLS
 #define HEX_TYPE_TEXT (hex_text_get_type ())
 G_DECLARE_DERIVABLE_TYPE (HexText, hex_text, HEX, TEXT, HexView)
 
-typedef struct
-{
-	int line_height;
-	int top_disp_line;
-	int fine_translate_value;
-} HexTextRenderData;
-
 struct _HexTextClass
 {
 	GtkWidgetClass parent_class;
@@ -36,7 +29,6 @@ struct _HexTextClass
 	gpointer padding[12];
 };
 
-HexTextRenderData *hex_text_get_render_data (HexText *self);
 void hex_text_set_cursor_visible (HexText *self, gboolean visible);
 gboolean hex_text_get_cursor_visible (HexText *self);
 gboolean hex_text_offset_is_visible (HexText *self, gint64 offset, int *line_num);

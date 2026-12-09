@@ -17,13 +17,12 @@ configure_file(
   configuration: config_h
 )
 
-libgtkhex_sources = [
+libgtkhex_sources_public = [
   'gtkhex.c',
   'hex-auto-highlight.c',
   'hex-buffer-iface.c',
   'hex-buffer-malloc.c',
   'hex-document.c',
-  'hex-file-monitor.c',
   'hex-highlight.c',
   'hex-highlight-list.c',
   'hex-mark.c',
@@ -31,34 +30,45 @@ libgtkhex_sources = [
   'hex-selection.c',
   'hex-text.c',
   'hex-text-ascii.c',
-  'hex-text-common.c',
   'hex-text-editable.c',
   'hex-text-hex.c',
   'hex-text-offsets.c',
   'hex-view.c',
   'hex-widget.c',
+]
+
+libgtkhex_sources_private = [
+  'hex-file-monitor.c',
+  'hex-text-common.c',
   'util.c',
 ]
+
+libgtkhex_sources = libgtkhex_sources_public + libgtkhex_sources_private
 
 libgtkhex_res = gnome.compile_resources('libgtkhex-resources',
   'libgtkhex.gresource.xml',
   c_name: 'libgtkhex'
 )
 
-libgtkhex_headers = [
+libgtkhex_headers_private = [
+  'hex-buffer-malloc-private.h',
+  'hex-file-monitor-private.h',
+  'hex-text-common-private.h',
+  'hex-text-private.h',
+]
+
+libgtkhex_headers_public = [
   'gtkhex.h',
   'hex-auto-highlight.h',
   'hex-buffer-iface.h',
-  'hex-buffer-malloc.h',
   'hex-common.h',
   'hex-document.h',
-  'hex-file-monitor.h',
   'hex-highlight.h',
+  'hex-highlight-list.h',
   'hex-mark.h',
   'hex-search-info.h',
   'hex-selection.h',
   'hex-text-ascii.h',
-  'hex-text-common.h',
   'hex-text-editable.h',
   'hex-text.h',
   'hex-text-hex.h',
@@ -66,6 +76,8 @@ libgtkhex_headers = [
   'hex-view.h',
   'hex-widget.h',
 ]
+
+libgtkhex_headers = libgtkhex_headers_public + libgtkhex_headers_private
 
 libgtkhex_enums = gnome.mkenums_simple('libgtkhex-enums',
   sources: libgtkhex_headers,
@@ -186,7 +198,7 @@ configure_file(
 
 if get_option('introspection').allowed()
   libgtkhex_gir = gnome.generate_gir(libgtkhex,
-              sources: [libgtkhex_sources, libgtkhex_headers, libgtkhex_enums],
+              sources: [libgtkhex_sources_public, libgtkhex_headers_public, libgtkhex_enums],
             nsversion: libgtkhex_api_version.to_string(),
             namespace: 'Hex',
         symbol_prefix: 'hex',

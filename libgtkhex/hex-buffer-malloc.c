@@ -24,7 +24,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-#include "hex-buffer-malloc.h"
+#include "hex-buffer-malloc-private.h"
 
 #define _GNU_SOURCE
 

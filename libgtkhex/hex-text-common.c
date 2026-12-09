@@ -1,7 +1,8 @@
 // vim: linebreak breakindent breakindentopt=shift\:4
 
-#include "hex-text-common.h"
+#include "hex-text-common-private.h"
 
+#include "hex-text-private.h"
 #include "hex-mark-private.h"
 #include "hex-auto-highlight-private.h"
 
