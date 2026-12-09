@@ -217,6 +217,7 @@ if get_option('introspection').allowed()
       'glib-2.0',
       'gio-2.0',
       'gtk4',
+      'libdex-1',
     ]
     gnome.generate_vapi(library_name,
                         install  : true,
