@@ -31,7 +31,7 @@
  * HexBuffer: 
  * 
  * `HexBuffer` is an interface which can be implemented to act as a buffer
- * for [class@Hex.Document] data. This allows for a `HexDocument` to be
+ * for [type@Hex.Document] data. This allows for a `HexDocument` to be
  * manipulated by different backends.
  *
  * Once a file has been loaded into the buffer, it can be read, written
@@ -42,7 +42,7 @@
  * etc. (all dependent upon the underlying implementation).
  *
  * Most clients who just want to create an spin up a `HexBuffer` object should
- * look to the [func@Hex.Buffer.util_new] utility function as a starting
+ * look to the [id@hex_buffer_util_new] utility function as a starting
  * point, and then manipulate the returned `HexBuffer` object with the methods
  * documented herein.
  */
@@ -53,7 +53,7 @@ hex_buffer_default_init (HexBufferInterface *iface)
 {
 	/**
 	 * HexBuffer:file:
-	 * This property is the [iface@Gio.File] being utilized by the buffer.
+	 * This property is the [type@Gio.File] being utilized by the buffer.
 	 */
 	g_object_interface_install_property (iface,
 			g_param_spec_object ("file", NULL, NULL,
@@ -114,7 +114,7 @@ hex_buffer_get_byte (HexBuffer *self, gint64 offset)
  * Set @data at of the buffer at a particular offset, replacing some, all or
  * none of the existing data in the buffer as desired.
  *
- * If @rep_len exceeds the size of @data, [iface@Hex.Buffer] implementations
+ * If @rep_len exceeds the size of @data, [type@Hex.Buffer] implementations
  * are required to pad the excess bytes with zeroes.
  *
  * If @data is `NULL`, data no data will be added, and @rep_len bytes will be
@@ -141,8 +141,8 @@ hex_buffer_set_data (HexBuffer *self, gint64 offset, GBytes *data, size_t rep_le
  * hex_buffer_set_file:
  * @file: (transfer full): the file to be utilized by the buffer
  *
- * Set the [iface@Gio.File] to be utilized by the buffer. Once it has been set,
- * you can read it into the buffer with [method@Hex.Buffer.read].
+ * Set the [type@Gio.File] to be utilized by the buffer. Once it has been set,
+ * you can read it into the buffer with [id@hex_buffer_read].
  *
  * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
  */
@@ -161,8 +161,8 @@ hex_buffer_set_file (HexBuffer *self, GFile *file)
 /**
  * hex_buffer_get_file:
  *
- * Returns: (transfer none): the [iface@Gio.File] set by
- *    [method@Hex.Buffer.get_file], or `NULL`.
+ * Returns: (transfer none): the [type@Gio.File] set by
+ *    [id@hex_buffer_get_file], or `NULL`.
  */
 GFile *
 hex_buffer_get_file (HexBuffer *self)
@@ -179,11 +179,11 @@ hex_buffer_get_file (HexBuffer *self)
 /**
  * hex_buffer_read:
  *
- * Read the [iface@Gio.File], previously set, into the buffer. This method is
+ * Read the [type@Gio.File], previously set, into the buffer. This method is
  * synchronous and will block until the operation is complete.
  *
  * It is a programmer error to call this function if the `GFile` has not yet
- * been set via [method@Hex.Buffer.set_file].
+ * been set via [id@hex_buffer_set_file].
  *
  * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
  */
@@ -206,7 +206,7 @@ hex_buffer_read (HexBuffer *self)
  * hex_buffer_write_to_file:
  * @file: file to write to
  *
- * Write the buffer to the [iface@Gio.File] specified. This operation is
+ * Write the buffer to the [type@Gio.File] specified. This operation is
  * synchronous and will block.
  *
  * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
@@ -248,8 +248,8 @@ hex_buffer_get_payload_size (HexBuffer *self)
 
 /**
  * hex_buffer_util_new:
- * @plugin: (nullable): the name of the plugin, or %NULL
- * @file: (nullable): file to initialize the buffer with, or %NULL
+ * @plugin: (nullable): the name of the plugin, or `NULL`
+ * @file: (nullable): file to initialize the buffer with, or `NULL`
  *
  * Utility function to create an on object which implements the HexBuffer
  * interface.
@@ -259,15 +259,15 @@ hex_buffer_get_payload_size (HexBuffer *self)
  * `NULL` is passed, the fallback (presently the "malloc" backend, but this is
  * an implementation detail and may be subject to change) will be used.
  *
- * The `file` parameter is a valid #GFile if you would like the buffer
- * pre-loaded, or %NULL for an empty buffer.
+ * The `file` parameter is a valid [type@Gio.File] if you would like the buffer
+ * pre-loaded, or `NULL` for an empty buffer.
  *
  * Returns: (transfer full): a pointer to a valid implementation of a
- * [iface@Hex.Buffer] interface, pre-cast as type #HexBuffer, or %NULL if
- * the operation failed. Starting with 4.2, if a specific backend is requested,
- * and the system supports plugins as a whole but cannot load that specified
- * plugin, %NULL will be returned as though the operation failed, so as to
- * customize the fallback scheme programmatically.
+ *   [type@Hex.Buffer] interface, pre-cast as `HexBuffer`, or `NULL` if the
+ *   operation failed. If a specific backend is requested, and the system
+ *   supports plugins as a whole but cannot load that specified plugin, %NULL
+ *   will be returned as though the operation failed, so as to customize the
+ *   fallback scheme programmatically.
  */
 HexBuffer *
 hex_buffer_util_new (const char *plugin, GFile *file)

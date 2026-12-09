@@ -359,8 +359,25 @@ hex_change_data_get_external_file_change (HexChangeData *data)
  * HexDocument:
  *
  * `HexDocument` is an object which allows raw data to be loaded,
- * saved and manipulated, intended primarily to be used with the `HexWidget`
- * widget.
+ * saved and manipulated.
+ *
+ * # Buffers
+ *
+ * A `HexDocument` is backed by a [type@Hex.Buffer]. When a `HexDocument` is
+ * created and utilized, it is generally not necessary to set or manipulate the
+ * buffer itself unless you need to access specific functionality that only the
+ * `HexBuffer` interface allows.
+ *
+ * This is because as you use the typical `HexDocument` methods, `HexDocument`
+ * will try to select an appropriate buffer and manipulate it implicitly.
+ *
+ * The automatic selection of a buffer type can be overridden by using the
+ * `HEX_BUFFER` environment variable to specify which backend should be tried
+ * first as the default. This is only recommended for testing and debugging
+ * purposes.
+ *
+ * The [property@Hex.Document:buffer] is also a standard object property and
+ * can be manually be set or retrieved in the usual way.
  */
 struct _HexDocument
 {
@@ -606,22 +623,47 @@ hex_document_class_init (HexDocumentClass *klass)
 
 	/* PROPERTIES */
 
+	/**
+	 * HexDocument:file:
+	 *
+	 * The active file of the document.
+	 */
 	properties[PROP_GFILE] = g_param_spec_object ("file", NULL, NULL,
 			G_TYPE_FILE,
 			default_flags);
 
+	/**
+	 * HexDocument:buffer:
+	 *
+	 * The active buffer of the document.
+	 */
 	properties[PROP_BUFFER] = g_param_spec_object ("buffer", NULL, NULL,
 			HEX_TYPE_BUFFER,
 			default_flags);
 
+	/**
+	 * HexDocument:can-undo:
+	 *
+	 * Whether an undo operation is permitted.
+	 */
 	properties[PROP_CAN_UNDO] = g_param_spec_boolean ("can-undo", NULL, NULL,
 			FALSE,
 			G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_READABLE);
 
+	/**
+	 * HexDocument:can-redo:
+	 *
+	 * Whether a redo operation is permitted.
+	 */
 	properties[PROP_CAN_REDO] = g_param_spec_boolean ("can-redo", NULL, NULL,
 			FALSE,
 			G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_READABLE);
 
+	/**
+	 * HexDocument:changed: (getter get_changed)
+	 *
+	 * Whether the document has changed.
+	 */
 	properties[PROP_CHANGED] = g_param_spec_boolean ("changed", NULL, NULL,
 			FALSE,
 			G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_READABLE);
@@ -630,6 +672,14 @@ hex_document_class_init (HexDocumentClass *klass)
 
 	/* SIGNALS */
 	
+	/**
+	 * HexDocument::document-changed:
+	 * @self: the document that received the signal
+	 * @list_model: a list model of the changes, of type [type@Hex.ChangeData]
+	 * @undoable: whether the operation should be undoable
+	 *
+	 * Emitted when the document is changed.
+	 */
 	hex_signals[DOCUMENT_CHANGED] =
 		g_signal_new_class_handler ("document-changed",
 				G_OBJECT_CLASS_TYPE (gobject_class),
@@ -640,6 +690,11 @@ hex_document_class_init (HexDocumentClass *klass)
 				2,
 				G_TYPE_LIST_MODEL, G_TYPE_BOOLEAN);
 
+	/**
+	 * HexDocument::undo:
+	 *
+	 * Emitted when an undo operation is performed.
+	 */
 	hex_signals[UNDO] = 
 		g_signal_new_class_handler ("undo",
 				G_OBJECT_CLASS_TYPE (gobject_class),
@@ -649,6 +704,11 @@ hex_document_class_init (HexDocumentClass *klass)
 				G_TYPE_NONE,
 				0);
 
+	/**
+	 * HexDocument::redo:
+	 *
+	 * Emitted when a redo operation is performed.
+	 */
 	hex_signals[REDO] = 
 		g_signal_new_class_handler ("redo",
 				G_OBJECT_CLASS_TYPE (gobject_class),
@@ -658,6 +718,11 @@ hex_document_class_init (HexDocumentClass *klass)
 				G_TYPE_NONE,
 				0);
 
+	/**
+	 * HexDocument::file-name-changed:
+	 *
+	 * Emitted when the filename of the document changes.
+	 */
 	hex_signals[FILE_NAME_CHANGED] = 
 		g_signal_new_class_handler ("file-name-changed",
 				G_OBJECT_CLASS_TYPE (gobject_class),
@@ -670,7 +735,7 @@ hex_document_class_init (HexDocumentClass *klass)
 	/**
 	 * HexDocument::file-save-started:
 	 *
-	 * Since: 4.6.1
+	 * Emitted when a file-save operation commences.
 	 */
 	hex_signals[FILE_SAVE_STARTED] =
 		g_signal_new_class_handler ("file-save-started",
@@ -681,6 +746,11 @@ hex_document_class_init (HexDocumentClass *klass)
 				G_TYPE_NONE,
 				0);
 
+	/**
+	 * HexDocument::file-saved:
+	 *
+	 * Emitted when a file-save operation is completed.
+	 */
 	hex_signals[FILE_SAVED] =
 		g_signal_new_class_handler ("file-saved",
 				G_OBJECT_CLASS_TYPE (gobject_class),
@@ -690,6 +760,11 @@ hex_document_class_init (HexDocumentClass *klass)
 				G_TYPE_NONE,
 				0);
 
+	/**
+	 * HexDocument::file-read-started:
+	 *
+	 * Emitted when a file-read operation commences.
+	 */
 	hex_signals[FILE_READ_STARTED] =
 		g_signal_new_class_handler ("file-read-started",
 				G_OBJECT_CLASS_TYPE (gobject_class),
@@ -699,6 +774,11 @@ hex_document_class_init (HexDocumentClass *klass)
 				G_TYPE_NONE,
 				0);
 
+	/**
+	 * HexDocument::file-loaded:
+	 *
+	 * Emitted when a file is finished loading.
+	 */
 	hex_signals[FILE_LOADED] =
 		g_signal_new_class_handler ("file-loaded",
 				G_OBJECT_CLASS_TYPE (gobject_class),
@@ -722,18 +802,12 @@ hex_document_init (HexDocument *doc)
 
 /*-------- public API starts here --------*/
 
-
 /**
  * hex_document_new:
  *
- * Create a new empty [class@Hex.Document] object.
+ * Creates a new empty `HexDocument`.
  *
- * Since 4.6, the HEX_BUFFER environment variable can optionally be set to
- * specify which backend should be tried first as the default. Otherwise, the
- * `mmap` buffer will be attempted to be loaded if available, and if it is not,
- * it will fall back to the `malloc` buffer backend.
- *
- * Returns: a new [class@Hex.Document] object.
+ * Returns: a new `HexDocument` object.
  */
 HexDocument *
 hex_document_new (void)
@@ -743,10 +817,13 @@ hex_document_new (void)
 
 /**
  * hex_document_set_file:
- * @doc: a [class@Hex.Document] object
- * @file: a `GFile` pointing to a valid file on the system
+ * @file: a valid file on the system
  *
- * Set the file of a [class@Hex.Document] object by `GFile`.
+ * Sets the file of a `HexDocument`.
+ *
+ * Unlike traditional setters, this operation can fail by returning `FALSE` in
+ * the event that the file is not a type that can be properly read by
+ * `HexDocument` and as such no valid buffer can be selected to read it.
  *
  * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
  */
@@ -825,10 +902,10 @@ hex_document_set_file (HexDocument *doc, GFile *file)
  * hex_document_new_from_file:
  * @file: a `GFile` pointing to a valid file on the system
  *
- * A convenience method to create a new [class@Hex.Document] from file.
+ * A convenience method to create a new `HexDocument` from file.
  *
- * Returns: a [class@Hex.Document] pre-loaded with a `GFile` ready for a
- * `read` operation, or `NULL` if the operation failed.
+ * Returns: a `HexDocument` pre-loaded with a file ready for a
+ *   [id@hex_document_read] operation, or `NULL` if the operation failed.
  */
 HexDocument *
 hex_document_new_from_file (GFile *file)
@@ -849,7 +926,6 @@ hex_document_new_from_file (GFile *file)
 
 /**
  * hex_document_set_nibble:
- * @doc: a [class@Hex.Document] object
  * @val: a character to set the nibble as
  * @offset: offset in bytes within the payload
  * @lower_nibble: `TRUE` if targetting the lower nibble (2nd hex digit);
@@ -905,7 +981,6 @@ hex_document_set_nibble (HexDocument *doc, guint8 val, gint64 offset, gboolean l
 
 /**
  * hex_document_set_byte:
- * @doc: a [class@Hex.Document] object
  * @val: a character to set the byte as
  * @offset: offset in bytes within the payload
  * @insert: `TRUE` if the operation should be insert mode, `FALSE` if in
@@ -952,8 +1027,11 @@ hex_document_set_byte (HexDocument *doc, guint8 val, gint64 offset, gboolean ins
  * @rep_len: amount of bytes to replace/overwrite (if any)
  * @undoable: whether the operation should be undoable
  *
- * A convenience wrapper for [method@Hex.Buffer.set_data]. See the
- * description of that method for details.
+ * Set data within a document.
+ *
+ * This method is a higher level wrapper for [id@hex_buffer_set_data], which
+ * will update the state of the document and emit the applicable signals. See
+ * the description of that method for more details.
  */
 void
 hex_document_set_data (HexDocument *doc, gint64 offset, GBytes *data, size_t rep_len, gboolean undoable)
@@ -983,7 +1061,24 @@ hex_document_set_data (HexDocument *doc, gint64 offset, GBytes *data, size_t rep
 	}
 }
 
-/* transfer full */
+/**
+ * hex_document_set_data_multi_start:
+ *
+ * Commences an multi-part operation to set data within a `HexDocument`.
+ *
+ * This allows data-setting operations to be grouped so that, for instance, a
+ * single undo or redo operation can handle all of these operations at once.
+ *
+ * An owned [type@Gio.ListModel] will be returned, which will typically be
+ * passed to [id@hex_document_set_data_multi_add] as data is added to the
+ * multi-part operation, and to [id@hex_document_set_data_multi_end] to
+ * complete the multi-part operation.
+ *
+ * If the multi-part operation needs to be aborted mid-construction, the owned
+ * `GListModel` can be destroyed.
+ *
+ * Returns: (transfer full): An owned `GListModel`.
+ */
 GListModel *
 hex_document_set_data_multi_start (HexDocument *doc)
 {
@@ -996,6 +1091,26 @@ hex_document_set_data_multi_start (HexDocument *doc)
 	return G_LIST_MODEL (g_steal_pointer (&store));
 }
 
+/**
+ * hex_document_set_data_multi_add:
+ * @change_list: (transfer none): a list model created by
+ *   [id@hex_document_set_data_multi_start]
+ * @offset: offset in bytes within the payload
+ * @data: the data being provided, or `NULL`
+ * @rep_len: amount of bytes to replace/overwrite (if any)
+ * 
+ * Add to a multi-part operation to set data within a `HexDocument`.
+ *
+ * The @change_list passed to this function must be a list model returned by
+ * [id@hex_document_set_data_multi_start].
+ *
+ * Once all of the data has been added to the @change_list that is required,
+ * you will then conclude the operation and relinquish ownership of the
+ * @change_list via [id@hex_document_set_data_multi_end].
+ *
+ * Returns: `TRUE` if the operation was successful; `FALSE` in the unlikely
+ *   event of an error.
+ */
 gboolean
 hex_document_set_data_multi_add (HexDocument *doc, GListModel *change_list, gint64 offset, GBytes *data, size_t rep_len)
 {
@@ -1028,7 +1143,18 @@ hex_document_set_data_multi_add (HexDocument *doc, GListModel *change_list, gint
 	return FALSE;
 }
 
-/* change_list transfer: full */
+/**
+ * hex_document_set_data_multi_end:
+ * @change_list: (transfer full): a list model created by
+ *   [id@hex_document_set_data_multi_start]
+ * @undoable: whether the operation should be undoable
+ * 
+ * Ends a multi-part operation to set data within a `HexDocument`.
+ *
+ * As this will result in the `::document-changed` signal being emitted as well
+ * as the `:changed` property being updated, so it is not recommended to call
+ * this method outside of the main thread.
+ */
 void
 hex_document_set_data_multi_end (HexDocument *doc, GListModel *change_list, gboolean undoable)
 {
@@ -1051,12 +1177,11 @@ hex_document_set_data_multi_end (HexDocument *doc, GListModel *change_list, gboo
 /**
  * hex_document_delete_data:
  * @offset: offset in bytes within the payload
- * @len: length in bytes of the data to be set
+ * @len: length in bytes of the data to be deleted
  * @undoable: whether the operation should be undoable
  *
  * Delete data at `offset` of `length` within the buffer.
  */
-
 void
 hex_document_delete_data (HexDocument *doc, gint64 offset, size_t len, gboolean undoable)
 {
@@ -1112,18 +1237,20 @@ document_read_fiber (gpointer user_data)
 }
 
 /**
- * hex_document_read
- * @doc: a [class@Hex.Document] object
+ * hex_document_read:
  *
- * Read the `GFile` into the buffer connected to the `HexDocument` object.
+ * Reads the file set via the [property@Hex.Document:file] property into the
+ * buffer connected to the `HexDocument`.
  *
- * This method is mostly a wrapper around [method@Hex.Buffer.read]
- * but will allow additional steps and appropriate signals to be emitted
- * applicable to the document object above and beyond the buffer, when
- * the operation completes.
+ * It is a programmer error to call this function before the `:file` property
+ * is successfully set.
  *
- * Returns: A [class@Dex.Future] which resolves to true on success, or an error
- *   upon failure.
+ * This method is mostly a wrapper around [id@hex_buffer_read] but will allow
+ * additional steps and appropriate signals to be emitted applicable to the
+ * document object above and beyond the buffer, when the operation completes.
+ *
+ * Returns: (transfer full): a future which resolves to true on success, or an
+ *   error upon failure.
  */
 DexFuture *
 hex_document_read (HexDocument *doc)
@@ -1199,8 +1326,9 @@ document_write_fiber (gpointer user_data)
 	return dex_future_new_true ();
 }
 
-/* hex_document_write_to_file:
- * @file: (nullable): a [class@Gio.File], or `NULL`
+/**
+ * hex_document_write_to_file:
+ * @file: (nullable): a file to write to, or `NULL`
  *
  * Write the buffer to a `GFile`. This can be used for a Save or Save As
  * operation.
@@ -1209,7 +1337,7 @@ document_write_fiber (gpointer user_data)
  * of the `HexDocument`. It is a programmer error to pass `NULL` as this
  * parameter if the `:file` property has not been set.
  *
- * Returns: a [class@Dex.Future] which resolve to true if the write was
+ * Returns: (transfer full): a future which resolve to true if the write was
  *   successful, and to an error otherwise.
  */
 DexFuture *
@@ -1236,8 +1364,7 @@ hex_document_write_to_file (HexDocument *doc, GFile *file)
 
 /**
  * hex_document_changed:
- * @doc: a [class@Hex.Document] object
- * @change_data: pointer to a [struct@Hex.ChangeData] object
+ * @change_data: the change data
  * @undoable: whether the operation is undoable
  *
  * Convenience method to emit the [signal@Hex.Document::document-changed]
@@ -1258,6 +1385,22 @@ hex_document_changed (HexDocument *doc, HexChangeData *change_data, gboolean und
 	hex_document_changed_multi (doc, G_LIST_MODEL(change_list), undoable);
 }
 
+/**
+ * hex_document_changed_multi:
+ * @change_list: a `GListModel` of [type@Hex.ChangeData]
+ * @undoable: whether the operation is undoable
+ *
+ * Convenience method to emit the [signal@Hex.Document::document-changed]
+ * signal to broadcast a grouping of changes.
+ *
+ * It is highly unlikely that you will need to call this method.  This method
+ * is mostly only useful for custom widget implementations utilizing
+ * `HexDocument`.
+ *
+ * To make a group of actual substantive changes within a document and to
+ * broadcast those changes automatically, see
+ * [id@hex_document_set_data_multi_start] and its counterparts.
+ */
 void
 hex_document_changed_multi (HexDocument *doc, GListModel *change_list, gboolean undoable)
 {
@@ -1269,7 +1412,6 @@ hex_document_changed_multi (HexDocument *doc, GListModel *change_list, gboolean 
 
 /**
  * hex_document_export_html:
- * @doc: a [class@Hex.Document] object
  * @html_path: path to the directory in which the HTML file will be saved
  * @base_name: the base name of the filename to be saved, without the .html
  *   extension.
@@ -1458,7 +1600,7 @@ hex_document_export_html (HexDocument *doc,
 
 /**
  * hex_document_compare_data:
- * @search_info: a `HexSearchInfo` object
+ * @search_info: the search information
  *
  * Compare data in the `HexDocument` with the parameters of @search_info.
  * This method will not mutate @search_info in the process of performing the
@@ -1635,6 +1777,20 @@ common_find (HexDocument *doc, HexSearchInfo *search_info, DexFiberFunc fiber_fu
 	return dex_scheduler_spawn (dex_thread_pool_scheduler_get_default (), 0, fiber_func, g_steal_pointer (&find_data), (GDestroyNotify) find_data_destroy);
 }
 
+/**
+ * hex_document_find_forward:
+ * @search_info: the search information
+ *
+ * Finds the next result of a search operation as defined by @search_info,
+ * seeking forward.
+ * 
+ * By the time the future resolves, if the future resolved successfully, the
+ * @search_info will be populated with the result of what was found.
+ *
+ * Returns: (transfer full): a future which resolves to true if a result was
+ *   found, or false if it was not. The future may also be rejected with an
+ *   error in the unlikely event of a failure to complete the search operation.
+ */
 DexFuture *
 hex_document_find_forward (HexDocument *doc, HexSearchInfo *search_info)
 {
@@ -1680,6 +1836,20 @@ find_backward_fiber (gpointer user_data)
 	return dex_future_new_for_boolean (ret);
 }
 
+/**
+ * hex_document_find_backward:
+ * @search_info: the search information
+ *
+ * Finds the next result of a search operation as defined by @search_info,
+ * seeking backward.
+ * 
+ * By the time the future resolves, if the future resolved successfully, the
+ * @search_info will be populated with the result of what was found.
+ *
+ * Returns: (transfer full): a future which resolves to true if a result was
+ *   found, or false if it was not. The future may also be rejected with an error
+ *   in the unlikely event of a failure to complete the search operation.
+ */
 DexFuture *
 hex_document_find_backward (HexDocument *doc, HexSearchInfo *search_info)
 {
@@ -1844,6 +2014,23 @@ replace_all_fiber (gpointer user_data)
 	return dex_future_new_true ();
 }
 
+/**
+ * hex_document_replace_all:
+ * @search_info: the search information representing what should be replaced
+ * @replace_with: the data to replace any and all matches with
+ * @insert_mode: `TRUE` if the operation should be insert mode, `FALSE` if in
+ *   overwrite mode
+ *
+ * Seeks all throughout the document for the search information contained in
+ * @search_info, and replaces any matches with @replace_with.
+ *
+ * By the time the future resolves, if the future resolved successfully, the
+ * @search_info will be populated with the result of what was found.
+ *
+ * Returns: (transfer full): a future which resolves to true once the
+ *   replace-all operation is completed, and will be rejected with an error if
+ *   the operation fails.
+ */
 DexFuture *
 hex_document_replace_all (HexDocument *doc, HexSearchInfo *search_info, GBytes *replace_with, gboolean insert_mode)
 {
@@ -1865,6 +2052,20 @@ hex_document_replace_all (HexDocument *doc, HexSearchInfo *search_info, GBytes *
 	return g_steal_pointer (&future);
 }
 
+/**
+ * hex_document_replace:
+ * @offset: offset in bytes within the payload
+ * @replace_with: the replacement data
+ * @rep_len: amount of bytes to replace/overwrite (if any)
+ * @insert_mode: `TRUE` if the operation should be insert mode, `FALSE` if in
+ *   overwrite mode
+ *
+ * Inserts @replace_with at @offset, replacing @rep_len bytes of data in the
+ * process.
+ *
+ * Returns: `TRUE` if the operation was successful; `FALSE` in the unlikely
+ *   event of a failure.
+ */
 gboolean
 hex_document_replace (HexDocument *doc, gint64 offset, GBytes *replace_with, size_t rep_len, gboolean insert_mode)
 {
@@ -1881,7 +2082,6 @@ hex_document_replace (HexDocument *doc, gint64 offset, GBytes *replace_with, siz
 
 /**
  * hex_document_undo:
- * @doc: a [class@Hex.Document] object
  *
  * Perform an undo operation.
  *
@@ -1968,7 +2168,6 @@ hex_document_real_undo (HexDocument *doc)
 
 /**
  * hex_document_redo:
- * @doc: a [class@Hex.Document] object
  *
  * Perform a redo operation.
  *
@@ -2055,9 +2254,8 @@ hex_document_real_redo (HexDocument *doc)
 
 /**
  * hex_document_get_can_undo:
- * @doc: a [class@Hex.Document] object
  *
- * Determine whether an undo operation is possible.
+ * Gets whether an undo operation is possible.
  *
  * Returns: `TRUE` if an undo operation is possible; `FALSE` otherwise
  */
@@ -2071,9 +2269,8 @@ hex_document_get_can_undo (HexDocument *doc)
 
 /**
  * hex_document_get_can_redo:
- * @doc: a [class@Hex.Document] object
  *
- * Determine whether a redo operation is possible.
+ * Gets whether a redo operation is possible.
  *
  * Returns: `TRUE` if a redo operation is possible; `FALSE` otherwise
  */
@@ -2092,11 +2289,10 @@ hex_document_get_can_redo (HexDocument *doc)
 
 /**
  * hex_document_get_undo_data:
- * @doc: a [class@Hex.Document] object
  *
- * Get the undo data at the top of the undo stack of a #HexDocument, if any.
+ * Gets the undo data at the top of the undo stack of a `HexDocument`, if any.
  *
- * Returns: (transfer none): a `GListModel` of [class@Hex.ChangeData] at the
+ * Returns: (transfer none): a `GListModel` of [type@Hex.ChangeData] at the
  *   at the top of the undo stack, or `NULL`
  */
 GListModel *
@@ -2109,12 +2305,11 @@ hex_document_get_undo_data (HexDocument *doc)
 
 /**
  * hex_document_get_buffer:
- * @doc: a [class@Hex.Document] object
  *
- * Get the [iface@Hex.Buffer] connected with the #HexDocument.
+ * Get the [type@Hex.Buffer] connected with the `HexDocument`.
  *
- * Returns: (transfer none): a pointer to the [iface@Hex.Buffer] connected
- * with the #HexDocument, or %NULL if no such interface is so connected.
+ * Returns: (transfer none): the buffer connected with the `HexDocument`, or
+ *   `NULL` if there is no buffer connected.
  */
 HexBuffer *
 hex_document_get_buffer (HexDocument *doc)
@@ -2126,12 +2321,11 @@ hex_document_get_buffer (HexDocument *doc)
 
 /**
  * hex_document_get_file:
- * @doc: a [class@Hex.Document] object
  *
- * Get the #GFile connected with the #HexDocument.
+ * Gets the file connected with the `HexDocument`.
  *
- * Returns: (transfer none): the #GFile connected with the #HexDocument,
- * or %NULL if no such object is so connected.
+ * Returns: (transfer none): the file connected with the `HexDocument`, or
+ *   `NULL` if there is no file connected.
  */
 GFile *
 hex_document_get_file (HexDocument *doc)
@@ -2143,14 +2337,11 @@ hex_document_get_file (HexDocument *doc)
 
 /**
  * hex_document_set_buffer:
- * @doc: a [class@Hex.Document] object
- * @buf: (transfer full): [iface@Hex.Buffer]
+ * @buf: (transfer full): a [type@Hex.Buffer]
  *
- * Set the [iface@Hex.Buffer] connected with the #HexDocument.
+ * Sets the [type@Hex.Buffer] connected with the `HexDocument`.
  *
- * Returns: %TRUE if the operation was successful; %FALSE otherwise.
- *
- * Since: 4.2
+ * Returns: `TRUE` if the operation was successful; `FALSE` otherwise.
  */
 gboolean
 hex_document_set_buffer (HexDocument *doc, HexBuffer *buf)
@@ -2177,7 +2368,6 @@ _hex_document_set_changed (HexDocument *doc, gboolean changed)
 
 /**
  * hex_document_get_changed:
- * @doc: a [class@Hex.Document] object
  *
  * Gets whether the document has changed.
  *

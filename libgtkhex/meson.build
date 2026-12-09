@@ -192,7 +192,7 @@ if get_option('introspection').allowed()
         symbol_prefix: 'hex',
             link_with: libgtkhex,
          dependencies: libgtkhex_deps,
-             includes: [ 'Gtk-4.0' ],
+             includes: [ 'GObject-2.0', 'Gio-2.0', 'Gtk-4.0', 'Dex-1' ],
               install: true,
       install_dir_gir: girdir,
   install_dir_typelib: typelibdir,

@@ -121,7 +121,6 @@ DexFuture * hex_document_replace_all (HexDocument *doc, HexSearchInfo *search_in
 gboolean	hex_document_get_can_undo (HexDocument *doc);
 gboolean	hex_document_get_can_redo (HexDocument *doc);
 gboolean	hex_document_get_changed (HexDocument *doc);
-gint64		hex_document_get_file_size (HexDocument *doc);
 GFile *		hex_document_get_file (HexDocument *doc);
 gboolean	hex_document_set_file (HexDocument *doc, GFile *file);
 GListModel * hex_document_get_undo_data (HexDocument *doc);

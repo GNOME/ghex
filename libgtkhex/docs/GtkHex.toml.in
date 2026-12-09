@@ -6,7 +6,7 @@ license = "GPL-2.1-or-later"
 browse_url = "https://gitlab.gnome.org/GNOME/ghex/"
 repository_url = "https://gitlab.gnome.org/GNOME/ghex.git"
 website_url = "https://gitlab.gnome.org/GNOME/ghex/"
-dependencies = [ "GObject-2.0", "Gio-2.0", "Gtk-4.0" ]
+dependencies = [ "GObject-2.0", "Gio-2.0", "Gtk-4.0", "Dex-1" ]
 devhelp = true
 search_index = true
 
@@ -24,6 +24,11 @@ docs_url = "https://docs.gtk.org/gio/"
 name = "Gtk"
 description = "The GTK toolkit"
 docs_url = "https://docs.gtk.org/gtk4/"
+
+[dependencies."Dex-1"]
+name = "Dex"
+description = "A GNOME library for deferred execution"
+docs_url = "https://gnome.pages.gitlab.gnome.org/libdex/libdex-1/"
 
 [extra]
 urlmap_file = "urlmap.js"

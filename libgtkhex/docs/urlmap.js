@@ -12,4 +12,5 @@ baseURLs = [
     [ 'Gsk', 'https://docs.gtk.org/gsk4/' ],
     [ 'Gtk', 'https://docs.gtk.org/gtk4/' ],
     [ 'Pango', 'https://docs.gtk.org/Pango/' ],
+    [ 'Dex', 'https://gnome.pages.gitlab.gnome.org/libdex/libdex-1/' ],
 ]
