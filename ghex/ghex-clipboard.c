@@ -508,24 +508,19 @@ ghex_known_mime_list_destroy (gpointer data)
 static guint
 mime_hash_func (gconstpointer key)
 {
-	char *str = g_strdup ((const char *)key);
 	guint hash = GHEX_MIME_TYPE_NONE;
-	char *cp;
+	g_auto(GStrv) key_toks = g_strsplit (key, ";", 0);
 
-	/* strip off parameters. */
-	cp = strtok(str, ";");
-
-	if (g_ascii_strcasecmp (str, "text/plain") == 0)
+	if (key_toks[0] && g_ascii_strcasecmp (key_toks[0], "text/plain") == 0)
 	{
 		const char *utf_str = "charset=utf";
 
 		hash = GHEX_MIME_TYPE_PLAINTEXT;
-		cp = strtok (NULL, ";");
 
-		if (cp && g_ascii_strncasecmp (cp, utf_str, strlen(utf_str)) == 0)
+		if (g_strv_contains ((const char * const *) key_toks, "charset=utf"))
 			hash = GHEX_MIME_TYPE_UTF_PLAINTEXT;
 	}
-	g_free (str);
+
 	return hash;
 }
 
@@ -533,18 +528,7 @@ static gboolean
 mime_hash_equal (gconstpointer a,
                gconstpointer b)
 {
-	char *str1 = g_strdup ((const char *)a);
-	char *str2 = g_strdup ((const char *)b);
-	char *cp1, *cp2;
-	gboolean retval = FALSE;
-
-	if (g_ascii_strcasecmp(str1, str2) == 0)
-		retval = TRUE;
-
-	g_free (str1);
-	g_free (str2);
-
-	return retval;
+	return a && b && g_ascii_strcasecmp (a, b) == 0;
 }
 
 static void
