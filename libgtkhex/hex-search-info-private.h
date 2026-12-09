@@ -27,8 +27,6 @@ struct _HexSearchInfo
 	GBytes *what;
 	gint64 start;
 	HexSearchFlags flags;
-	char *found_msg;
-	char *not_found_msg;
 
 	/* out */
 	gboolean found;

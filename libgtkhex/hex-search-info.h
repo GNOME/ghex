@@ -27,10 +27,6 @@ G_DECLARE_FINAL_TYPE (HexSearchInfo, hex_search_info, HEX, SEARCH_INFO, GObject)
 GBytes * hex_search_info_get_what (HexSearchInfo *self);
 gint64 hex_search_info_get_start (HexSearchInfo *self);
 HexSearchFlags hex_search_info_get_flags (HexSearchInfo *self);
-void hex_search_info_set_found_msg (HexSearchInfo *self, const char *found_msg);
-const char * hex_search_info_get_found_msg (HexSearchInfo *self);
-void hex_search_info_set_not_found_msg (HexSearchInfo *self, const char *not_found_msg);
-const char * hex_search_info_get_not_found_msg (HexSearchInfo *self);
 gboolean hex_search_info_get_found (HexSearchInfo *self);
 gint64 hex_search_info_get_found_offset (HexSearchInfo *self);
 size_t hex_search_info_get_found_len (HexSearchInfo *self);

@@ -11,8 +11,6 @@ enum
 	PROP_WHAT,
 	PROP_START,
 	PROP_FLAGS,
-	PROP_FOUND_MSG,
-	PROP_NOT_FOUND_MSG,
 	PROP_POS,
 	PROP_FOUND,
 	PROP_FOUND_OFFSET,
@@ -83,40 +81,6 @@ hex_search_info_get_flags (HexSearchInfo *self)
 	return self->flags;
 }
 
-void
-hex_search_info_set_found_msg (HexSearchInfo *self, const char *found_msg)
-{
-	g_return_if_fail (HEX_SEARCH_INFO (self));
-
-	if (g_set_str (&self->found_msg, found_msg))
-		g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_FOUND_MSG]);
-}
-
-const char *
-hex_search_info_get_found_msg (HexSearchInfo *self)
-{
-	g_return_val_if_fail (HEX_IS_SEARCH_INFO (self), NULL);
-
-	return self->found_msg;
-}
-
-void
-hex_search_info_set_not_found_msg (HexSearchInfo *self, const char *not_found_msg)
-{
-	g_return_if_fail (HEX_IS_SEARCH_INFO (self));
-
-	if (g_set_str (&self->not_found_msg, not_found_msg))
-		g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_NOT_FOUND_MSG]);
-}
-
-const char *
-hex_search_info_get_not_found_msg (HexSearchInfo *self)
-{
-	g_return_val_if_fail (HEX_IS_SEARCH_INFO (self), NULL);
-
-	return self->not_found_msg;
-}
-
 gboolean
 hex_search_info_get_found (HexSearchInfo *self)
 {
@@ -181,14 +145,6 @@ hex_search_info_set_property (GObject *object,
 			hex_search_info_set_flags (self, g_value_get_flags (value));
 			break;
 
-		case PROP_FOUND_MSG:
-			hex_search_info_set_found_msg (self, g_value_get_string (value));
-			break;
-
-		case PROP_NOT_FOUND_MSG:
-			hex_search_info_set_not_found_msg (self, g_value_get_string (value));
-			break;
-
 		default:
 			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
 			break;
@@ -215,14 +171,6 @@ hex_search_info_get_property (GObject *object,
 
 		case PROP_FLAGS:
 			g_value_set_flags (value, hex_search_info_get_flags (self));
-			break;
-
-		case PROP_FOUND_MSG:
-			g_value_set_string (value, hex_search_info_get_found_msg (self));
-			break;
-
-		case PROP_NOT_FOUND_MSG:
-			g_value_set_string (value, hex_search_info_get_not_found_msg (self));
 			break;
 
 		case PROP_POS:
@@ -268,9 +216,6 @@ hex_search_info_finalize (GObject *object)
 {
 	HexSearchInfo *self = HEX_SEARCH_INFO(object);
 
-	g_free (self->found_msg);
-	g_free (self->not_found_msg);
-
 	/* Chain up */
 	G_OBJECT_CLASS(hex_search_info_parent_class)->finalize (object);
 }
@@ -299,14 +244,6 @@ hex_search_info_class_init (HexSearchInfoClass *klass)
 	properties[PROP_FLAGS] = g_param_spec_flags ("flags", NULL, NULL,
 			HEX_TYPE_SEARCH_FLAGS,
 			HEX_SEARCH_NONE,
-			G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | default_flags);
-
-	properties[PROP_FOUND_MSG] = g_param_spec_string ("found-msg", NULL, NULL,
-			NULL,
-			G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | default_flags);
-
-	properties[PROP_NOT_FOUND_MSG] = g_param_spec_string ("not-found-msg", NULL, NULL,
-			NULL,
 			G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | default_flags);
 
 	properties[PROP_POS] = g_param_spec_int64 ("pos", NULL, NULL,
