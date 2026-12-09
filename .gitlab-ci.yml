@@ -6,7 +6,7 @@ include:
       dist-job-name: "flatpak"
   - component: "gitlab.gnome.org/GNOME/citemplates/gnomeos-basic-ci@master"
     inputs:
-      meson-options: "-Dgtk_doc=true"
+      meson-options: "-Ddocs=true"
       grcov-c: "disabled"
   - component: "gitlab.gnome.org/GNOME/citemplates/basic-deploy-docs@master"
     inputs:
