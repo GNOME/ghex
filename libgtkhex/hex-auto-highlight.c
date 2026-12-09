@@ -164,6 +164,18 @@ refresh_fiber (gpointer user_data)
 	return dex_future_new_true ();
 }
 
+/**
+ * hex_auto_highlight_refresh:
+ *
+ * Refreshes the `HexAutoHighlight`. This will asynchronously populate the
+ * `HexAutoHighlight` with an internal list (if any) of [type@Hex.Highlight]
+ * objects that match the criteria of the `:search-info` of the
+ * `HexAutoHighlight`.
+ *
+ * Returns: (transfer full): a future resolving to true when the refresh is
+ *   complete, or to an error if refresh fails, including by being cancelled or
+ *   interrupted.
+ */
 DexFuture *
 hex_auto_highlight_refresh (HexAutoHighlight *self)
 {
@@ -204,7 +216,13 @@ hex_auto_highlight_add_highlight (HexAutoHighlight *self, HexHighlight *highligh
 	g_signal_emit (self, signals[SIG_HIGHLIGHTS_CHANGED], 0);
 }
 
-/* Transfer none */
+/**
+ * hex_auto_highlight_get_highlights:
+ *
+ * Gets a list of the highlights within the `HexAutoHighlight`.
+ *
+ * Returns: (transfer none): a list of highlights
+ */
 HexHighlightList *
 hex_auto_highlight_get_highlights (HexAutoHighlight *self)
 {
@@ -225,7 +243,13 @@ hex_auto_highlight_set_search_info (HexAutoHighlight *self, HexSearchInfo *searc
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_SEARCH_INFO]);
 }
 
-/* Transfer none */
+/**
+ * hex_auto_highlight_get_search_info:
+ *
+ * Gets the search info associated with the `HexAutoHighlight`.
+ *
+ * Returns: (transfer none): the search info
+ */
 HexSearchInfo *
 hex_auto_highlight_get_search_info (HexAutoHighlight *self)
 {
@@ -255,7 +279,13 @@ hex_auto_highlight_set_document (HexAutoHighlight *self, HexDocument *document)
 	}
 }
 
-/* Transfer none */
+/**
+ * hex_auto_highlight_get_document:
+ *
+ * Gets the document associated with the `HexAutoHighlight`.
+ *
+ * Returns: (transfer none): the document
+ */
 HexDocument *
 hex_auto_highlight_get_document (HexAutoHighlight *self)
 {
@@ -455,6 +485,18 @@ _hex_auto_highlight_build_1d_list (GListModel *auto_highlights)
 }
 #endif
 
+/**
+ * hex_auto_highlight_get_cancellable:
+ *
+ * Gets the cancellable to cancel a refresh operation.
+ *
+ * This will generally only be possible if the operation is actually currently
+ * active and therefore able to be cancelled. Otherwise, `NULL` will be
+ * returned and it should thus be assumed that there is no refresh to cancel,
+ * or it is not possible to do at the present time.
+ *
+ * Returns: (transfer none): a cancellable, or `NULL`.
+ */
 DexCancellable *
 hex_auto_highlight_get_cancellable (HexAutoHighlight *self)
 {

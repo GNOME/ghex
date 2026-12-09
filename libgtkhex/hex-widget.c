@@ -578,6 +578,13 @@ hex_widget_new (void)
 	return g_object_new (HEX_TYPE_WIDGET, NULL);
 }
 
+/**
+ * hex_widget_get_hex_display:
+ *
+ * Gets the hex display of the `HexWidget`.
+ *
+ * Returns: (transfer none): the hex display
+ */
 HexTextHex *
 hex_widget_get_hex_display (HexWidget *self)
 {
@@ -586,6 +593,13 @@ hex_widget_get_hex_display (HexWidget *self)
 	return HEX_TEXT_HEX(self->xdisp);
 }
 
+/**
+ * hex_widget_get_ascii_display:
+ *
+ * Gets the ASCII display of the `HexWidget`.
+ *
+ * Returns: (transfer none): the ASCII display
+ */
 HexTextAscii *
 hex_widget_get_ascii_display (HexWidget *self)
 {

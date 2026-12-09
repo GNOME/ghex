@@ -213,8 +213,13 @@ hex_view_set_document (HexView *self, HexDocument *document)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_DOCUMENT]);
 }
 
-/* transfer none */
-
+/**
+ * hex_view_get_document:
+ *
+ * Gets the document associated with the `HexView`.
+ *
+ * Returns: (transfer none): the document
+ */
 HexDocument *
 hex_view_get_document (HexView *self)
 {
@@ -313,7 +318,13 @@ hex_view_set_vadjustment (HexView *self, GtkAdjustment *vadj)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_VADJUSTMENT]);
 }
 
-/* transfer none */
+/**
+ * hex_view_get_vadjustment:
+ *
+ * Gets the vertical adjustment connected with the view.
+ *
+ * Returns: (transfer none): the adjustment
+ */
 GtkAdjustment *
 hex_view_get_vadjustment (HexView *self)
 {
@@ -403,7 +414,13 @@ hex_view_set_selection (HexView *self, HexSelection *selection)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_SELECTION]);
 }
 
-/* transfer none */
+/**
+ * hex_view_get_selection:
+ *
+ * Gets the selection associated with the view.
+ *
+ * Returns: (transfer none): the selection
+ */
 HexSelection *
 hex_view_get_selection (HexView *self)
 {
@@ -429,7 +446,13 @@ hex_view_set_marks (HexView *self, GListModel *marks)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_MARKS]);
 }
 
-/* transfer none */
+/**
+ * hex_view_get_marks:
+ *
+ * Gets the marks associated with the view.
+ *
+ * Returns: (transfer none): a list model of marks
+ */
 GListModel *
 hex_view_get_marks (HexView *self)
 {
@@ -458,7 +481,13 @@ hex_view_set_auto_highlights (HexView *self, GListModel *auto_highlights)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_AUTO_HIGHLIGHTS]);
 }
 
-/* transfer none */
+/**
+ * hex_view_get_auto_highlights:
+ *
+ * Gets the auto-highlights associated with the view.
+ *
+ * Returns: (transfer none): a list model of highlights
+ */
 GListModel *
 hex_view_get_auto_highlights (HexView *self)
 {
@@ -1339,6 +1368,7 @@ find_highlight_finally (DexFuture *future, gpointer user_data)
 	return dex_future_new_for_uint (g_value_get_uint (idx_gval));
 }
 
+/* transfer full */
 static DexFuture *
 generic_find_highlight_future (HexView *self, HexHighlightList *highlights, gboolean prev)
 {
@@ -1368,12 +1398,36 @@ generic_find_highlight_future (HexView *self, HexHighlightList *highlights, gboo
 	return g_steal_pointer (&future);
 }
 
+/**
+ * hex_view_find_next_highlight:
+ * @highlights: the highlight list to search
+ *
+ * Find the next highlight from the cursor position. This is performed
+ * asynchronously because depending on the size of the file and how far away
+ * the next match is, the next highlight could take some time to locate.
+ *
+ * Returns: (transfer full): a future which will resolve to a `guint`
+ *   representing the index of the next highlight found within the list, or an
+ *   error.
+ */
 DexFuture *
 hex_view_find_next_highlight (HexView *self, HexHighlightList *highlights)
 {
 	return generic_find_highlight_future (self, highlights, FALSE);
 }
 
+/**
+ * hex_view_find_prev_highlight:
+ * @highlights: the highlight list to search
+ *
+ * Find the previous highlight from the cursor position. This is performed
+ * asynchronously because depending on the size of the file and how far away
+ * the next match is, the previous highlight could take some time to locate.
+ *
+ * Returns: (transfer full): a future which will resolve to a `guint`
+ *   representing the index of the previous highlight found within the list, or
+ *   an error.
+ */
 DexFuture *
 hex_view_find_prev_highlight (HexView *self, HexHighlightList *highlights)
 {

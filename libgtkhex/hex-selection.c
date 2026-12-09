@@ -163,8 +163,13 @@ hex_selection_set_property (GObject *object,
 	}
 }
 
-/* transfer: none */
-
+/**
+ * hex_selection_get_highlight:
+ *
+ * Gets the highlight owned by the selection.
+ *
+ * Returns: (transfer none): the highlight
+ */
 HexHighlight *
 hex_selection_get_highlight (HexSelection *self)
 {

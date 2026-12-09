@@ -175,8 +175,18 @@ hex_highlight_list_new (void)
 	return g_object_new (HEX_TYPE_HIGHLIGHT_LIST, NULL);
 }
 
-/* Transfer: container */
-
+/**
+ * hex_highlight_list_get_highlights_for_range:
+ * @start: start offset of the range
+ * @end: end offset of the range
+ * @n_found: (out) (optional): return location for the number of highlights
+ *   found for the range, or `NULL`
+ *
+ * Gets any/all highlights for within a specified range.
+ *
+ * Returns: (array length=n_found) (transfer container): a `NULL`-terminated
+ *   array of highlights.
+ */
 HexHighlight **
 hex_highlight_list_get_highlights_for_range (HexHighlightList *self, gint64 start, gint64 end, guint *n_found)
 {
@@ -208,7 +218,17 @@ hex_highlight_list_get_highlights_for_range (HexHighlightList *self, gint64 star
 	return (HexHighlight **) g_steal_pointer (&ret_arr->pdata);
 }
 
-/* transfer none */
+/**
+ * hex_highlight_list_get_highlights_for_offset:
+ * @offset: offset where potential highlights commence
+ * @n_found: (out) (optional): return location for the number of highlights
+ *   found for the range, or `NULL`
+ *
+ * Gets any/all highlights which commence at @offset.
+ *
+ * Returns: (array length=n_found) (transfer container): a `NULL`-terminated
+ *   array of highlights.
+ */
 HexHighlight **
 hex_highlight_list_get_highlights_for_offset (HexHighlightList *self, gint64 offset, guint *n_found)
 {

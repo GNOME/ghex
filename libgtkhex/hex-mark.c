@@ -63,6 +63,13 @@ hex_mark_set_custom_color (HexMark *self, GdkRGBA *color)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_HAVE_CUSTOM_COLOR]);
 }
 
+/**
+ * hex_mark_get_highlight:
+ *
+ * Gets the highlight owned by the `HexMark`.
+ *
+ * Returns: (transfer none): the highlight
+ */
 HexHighlight *
 hex_mark_get_highlight (HexMark *self)
 {
