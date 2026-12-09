@@ -80,7 +80,7 @@ key_press_cb__set_byte (HexTextAscii *self, guchar val)
 	const gint64 cursor_pos = hex_selection_get_cursor_pos (selection);
 	const gboolean insert_mode = hex_view_get_insert_mode (HEX_VIEW(self));
 
-	hex_document_set_byte (doc, val, cursor_pos, insert_mode, TRUE);
+	hex_document_set_byte (doc, cursor_pos, val, insert_mode, TRUE);
 	hex_selection_collapse (selection, cursor_pos + 1);
 }
 

@@ -42,7 +42,7 @@ key_press_cb__set_nibble (HexTextHex *self, guchar val)
 	HexDocument *doc = hex_view_get_document (HEX_VIEW(self));
 	const gboolean insert_mode = hex_view_get_insert_mode (HEX_VIEW(self));
 
-	hex_document_set_nibble (doc, val, cursor_pos, self->lower_nibble, insert_mode, TRUE);
+	hex_document_set_nibble (doc, cursor_pos, val, self->lower_nibble, insert_mode, TRUE);
 
 	hex_text_hex_set_lower_nibble (self, !self->lower_nibble);
 

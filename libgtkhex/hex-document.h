@@ -89,9 +89,9 @@ gboolean hex_document_set_data_multi_add (HexDocument *doc, GListModel *change_l
 
 void hex_document_set_data_multi_end (HexDocument *doc, GListModel *change_list, gboolean undoable);
 
-void hex_document_set_byte (HexDocument *doc, guint8 val, gint64 offset, gboolean insert, gboolean undoable);
+void hex_document_set_byte (HexDocument *doc, gint64 offset, guint8 val, gboolean insert, gboolean undoable);
 
-void hex_document_set_nibble (HexDocument *doc, guint8 val, gint64 offset, gboolean lower_nibble, gboolean insert, gboolean undoable);
+void hex_document_set_nibble (HexDocument *doc, gint64 offset, guint8 val, gboolean lower_nibble, gboolean insert, gboolean undoable);
 
 void		hex_document_delete_data (HexDocument *doc, gint64 offset, 
 		size_t len, gboolean undoable);

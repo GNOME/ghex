@@ -340,7 +340,7 @@ insert_char (GHexCharTable *self, guchar byte)
 		const gint64 cursor_pos = hex_selection_get_cursor_pos (selection);
 		const gboolean insert_mode = hex_view_get_insert_mode (self->hex);
 
-		hex_document_set_byte (doc, byte, cursor_pos, insert_mode, TRUE);
+		hex_document_set_byte (doc, cursor_pos, byte, insert_mode, TRUE);
 		hex_selection_collapse (selection, cursor_pos + 1);
 	}
 }

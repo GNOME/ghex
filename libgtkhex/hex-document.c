@@ -937,7 +937,7 @@ hex_document_new_from_file (GFile *file)
  * Set a particular nibble of a `HexDocument`.
  */
 void
-hex_document_set_nibble (HexDocument *doc, guint8 val, gint64 offset, gboolean lower_nibble, gboolean insert, gboolean undoable)
+hex_document_set_nibble (HexDocument *doc, gint64 offset, guint8 val, gboolean lower_nibble, gboolean insert, gboolean undoable)
 {
 	g_autoptr(HexChangeData) change_data = NULL;
 	guint8 nibble_byte;
@@ -981,8 +981,8 @@ hex_document_set_nibble (HexDocument *doc, guint8 val, gint64 offset, gboolean l
 
 /**
  * hex_document_set_byte:
- * @val: a character to set the byte as
  * @offset: offset in bytes within the payload
+ * @val: a character to set the byte as
  * @insert: `TRUE` if the operation should be insert mode, `FALSE` if in
  *   overwrite mode
  * @undoable: whether the operation should be undoable
@@ -991,7 +991,7 @@ hex_document_set_nibble (HexDocument *doc, guint8 val, gint64 offset, gboolean l
  * the payload.
  */
 void
-hex_document_set_byte (HexDocument *doc, guint8 val, gint64 offset, gboolean insert, gboolean undoable)
+hex_document_set_byte (HexDocument *doc, gint64 offset, guint8 val, gboolean insert, gboolean undoable)
 {
 	g_autoptr(HexChangeData) change_data = NULL;
 	g_autoptr(GBytes) bytes = NULL;
@@ -2133,11 +2133,11 @@ hex_document_real_undo (HexDocument *doc)
 			{
 				c_val = hex_buffer_get_byte (doc->buffer, cd->start);
 				if(cd->rep_len > 0)
-					hex_document_set_byte(doc, cd->v_byte, cd->start, FALSE, FALSE);
+					hex_document_set_byte (doc, cd->start, cd->v_byte, FALSE, FALSE);
 				else if(cd->rep_len == 0)
 					hex_document_delete_data(doc, cd->start, 1, FALSE);
 				else
-					hex_document_set_byte(doc, cd->v_byte, cd->start, TRUE, FALSE);
+					hex_document_set_byte (doc, cd->start, cd->v_byte, TRUE, FALSE);
 				cd->v_byte = c_val;
 			}
 		}
@@ -2221,11 +2221,11 @@ hex_document_real_redo (HexDocument *doc)
 			{
 				c_val = hex_buffer_get_byte (doc->buffer, cd->start);
 				if(cd->rep_len > 0)
-					hex_document_set_byte(doc, cd->v_byte, cd->start, FALSE, FALSE);
+					hex_document_set_byte (doc, cd->start, cd->v_byte, FALSE, FALSE);
 				else if(cd->rep_len == 0)
-					hex_document_set_byte(doc, cd->v_byte, cd->start, cd->insert, FALSE);
+					hex_document_set_byte (doc, cd->start, cd->v_byte, cd->insert, FALSE);
 				else
-					hex_document_set_byte(doc, cd->v_byte, cd->start, TRUE, FALSE);
+					hex_document_set_byte (doc, cd->start, cd->start, TRUE, FALSE);
 				cd->v_byte = c_val;
 			}
 		}
