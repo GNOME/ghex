@@ -716,7 +716,7 @@ paste_set_data (HexTextEditable *self, const guint8 *data, size_t data_len)
 
 	hex_document_set_data (document, start_pos, bytes, rep_len, TRUE);
 
-	hex_selection_set_cursor_pos (selection, start_pos + data_len);
+	hex_selection_collapse (selection, start_pos + data_len);
 }
 
 static void
