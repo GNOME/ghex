@@ -5,6 +5,13 @@
 #include "hex-search-info-private.h"
 #include "util.h"
 
+/**
+ * HexAutoHighlight:
+ *
+ * `HexAutoHighlight` is an object to automatically produce a list of
+ * highlights based on the search criteria in a [type@Hex.SearchInfo] object.
+ */
+
 /* Rate in number of seconds (as double) that the auto-highlight will report a progress update for a search operation.
  */
 #define PROGRESS_REFRESH_RATE 1.0
@@ -233,7 +240,12 @@ hex_auto_highlight_get_highlights (HexAutoHighlight *self)
 	return self->highlights;
 }
 
-/* Transfer none */
+/**
+ * hex_auto_highlight_set_search_info:
+ * @search_info: the search info
+ *
+ * Sets the search info object to be utilized by the `HexAutoHighlight`.
+ */
 void
 hex_auto_highlight_set_search_info (HexAutoHighlight *self, HexSearchInfo *search_info)
 {
@@ -260,7 +272,12 @@ hex_auto_highlight_get_search_info (HexAutoHighlight *self)
 	return self->search_info;
 }
 
-/* Transfer none */
+/**
+ * hex_auto_highlight_set_document:
+ * @document: the document
+ *
+ * Sets the document to be associated with the `HexAutoHighlight`.
+ */
 static void
 hex_auto_highlight_set_document (HexAutoHighlight *self, HexDocument *document)
 {
@@ -407,6 +424,19 @@ hex_auto_highlight_class_init (HexAutoHighlightClass *klass)
 
 	/* Signals */
 
+	/**
+	 * HexAutoHighlight::search-progress-update:
+	 * @self: the `HexAutoHighlight` receiving the signal
+	 * @progress: percentage of the search progress (between 0.0 and 1.0)
+	 *
+	 * Emitted to provide an update of the search progress after a refresh is
+	 * commenced. This can be used to create a progress bar, for instance.
+	 *
+	 * Note that if the search completes quickly, this signal will not be
+	 * emitted; this is intentional. It is only meant to be emitted to signify
+	 * that a search progress is taking a bit longer than a 'split second' or
+	 * so.
+	 */
 	signals[SIG_SEARCH_PROGRESS_UPDATE] = g_signal_new_class_handler (
 			"search-progress-update",
 			G_TYPE_FROM_CLASS (klass),
@@ -418,6 +448,11 @@ hex_auto_highlight_class_init (HexAutoHighlightClass *klass)
 			G_TYPE_DOUBLE
 			);
 
+	/**
+	 * HexAutoHighlight::refresh-complete:
+	 *
+	 * Emitted when a refresh operation is complete.
+	 */
 	signals[SIG_REFRESH_COMPLETE] = g_signal_new_class_handler (
 			"refresh-complete",
 			G_TYPE_FROM_CLASS (klass),
@@ -427,6 +462,11 @@ hex_auto_highlight_class_init (HexAutoHighlightClass *klass)
 			G_TYPE_NONE,
 			0);
 
+	/**
+	 * HexAutoHighlight::refresh-cancelled:
+	 *
+	 * Emitted when a refresh operation is cancelled.
+	 */
 	signals[SIG_REFRESH_CANCELLED] = g_signal_new_class_handler (
 			"refresh-cancelled",
 			G_TYPE_FROM_CLASS (klass),
@@ -436,6 +476,12 @@ hex_auto_highlight_class_init (HexAutoHighlightClass *klass)
 			G_TYPE_NONE,
 			0);
 
+	/**
+	 * HexAutoHighlight::highlights-changed:
+	 *
+	 * Emitted when the [type@Hex.Highlight]s of the `HexAutoHighlight` have
+	 * changed.
+	 */
 	signals[SIG_HIGHLIGHTS_CHANGED] = g_signal_new_class_handler (
 			"highlights-changed",
 			G_TYPE_FROM_CLASS (klass),
@@ -446,6 +492,15 @@ hex_auto_highlight_class_init (HexAutoHighlightClass *klass)
 			0);
 }
 
+/**
+ * hex_auto_highlight_new:
+ * @document: the document to be associated with the `HexAutoHighlight`
+ * @search_info: the search info to be utilized by the `HexAutoHighlight`
+ *
+ * Create a new `HexAutoHighlight` object.
+ *
+ * Returns: a new `HexAutoHighlight`.
+ */
 HexAutoHighlight *
 hex_auto_highlight_new (HexDocument *document, HexSearchInfo *search_info)
 {
