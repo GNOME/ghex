@@ -31,7 +31,6 @@ enum
 {
 	SIG_SEARCH_PROGRESS_UPDATE,
 	SIG_REFRESH_COMPLETE,
-	SIG_REFRESH_CANCELLED,
 	SIG_HIGHLIGHTS_CHANGED,
 	N_SIGNALS
 };
@@ -455,20 +454,6 @@ hex_auto_highlight_class_init (HexAutoHighlightClass *klass)
 	 */
 	signals[SIG_REFRESH_COMPLETE] = g_signal_new_class_handler (
 			"refresh-complete",
-			G_TYPE_FROM_CLASS (klass),
-			G_SIGNAL_RUN_LAST,
-			NULL,
-			NULL, NULL, NULL,
-			G_TYPE_NONE,
-			0);
-
-	/**
-	 * HexAutoHighlight::refresh-cancelled:
-	 *
-	 * Emitted when a refresh operation is cancelled.
-	 */
-	signals[SIG_REFRESH_CANCELLED] = g_signal_new_class_handler (
-			"refresh-cancelled",
 			G_TYPE_FROM_CLASS (klass),
 			G_SIGNAL_RUN_LAST,
 			NULL,
