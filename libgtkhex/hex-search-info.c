@@ -5,6 +5,42 @@
 
 #include <stdint.h>
 
+/**
+ * HexSearchInfo:
+ *
+ * `HexSearchInfo` is an object that contains the metadata of a search
+ * operation, and also serves as an iterator and a container for search results
+ * that have been found.
+ *
+ * To that end, `HexSearchInfo` has "in" properties that can only be provided
+ * upon construction of the object, and "out" properties which are read-only
+ * and immutable. These "out" properties are set internally by libgtkhex.
+ *
+ * Since `HexSearchInfo` is an opaque object and additional construct-only "in"
+ * parameters may be added in the future, there is no constructor for it other
+ * than `g_object_new()`.
+ *
+ * At the present time, the "in" parameters are:
+ *
+ * * [property@Hex.SearchInfo:what]
+ * * [property@Hex.SearchInfo:start]
+ * * [property@Hex.SearchInfo:flags]
+ *
+ * The "out" parameters are:
+ *
+ * * [property@Hex.SearchInfo:found]
+ * * [property@Hex.SearchInfo:found-offset]
+ * * [property@Hex.SearchInfo:found-len]
+ *
+ * The `:found` property can, for instance, be monitored via the
+ * `notify::found` signal to act upon a found search result.
+ *
+ * In the vast majority of circumstances, however, `HexSearchInfo` objects are
+ * utilized by passing them to other functions within libgtkhex after being
+ * instantiated. Thus, the "in" parameters will be more frequently utilized
+ * than the "out" parameters, except for customized widget implementations.
+ */
+
 enum
 {
 	PROP_0,
