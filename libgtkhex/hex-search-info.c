@@ -71,7 +71,13 @@ hex_search_info_set_what (HexSearchInfo *self, GBytes *what)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_WHAT]);
 }
 
-/* transfer none */
+/**
+ * hex_search_info_get_what:
+ *
+ * Gets the raw bytes of search query (ie, 'what' is being searched for).
+ *
+ * Returns: (transfer none): the search query.
+ */
 GBytes *
 hex_search_info_get_what (HexSearchInfo *self)
 {
@@ -91,6 +97,13 @@ hex_search_info_set_start (HexSearchInfo *self, gint64 start)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_START]);
 }
 
+/**
+ * hex_search_info_get_start:
+ *
+ * Gets the requested start offset of the search query.
+ *
+ * Returns: the start offset.
+ */
 gint64
 hex_search_info_get_start (HexSearchInfo *self)
 {
@@ -109,6 +122,13 @@ hex_search_info_set_flags (HexSearchInfo *self, HexSearchFlags flags)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_FLAGS]);
 }
 
+/**
+ * hex_search_info_get_flags:
+ *
+ * Gets the flags associated with the search query.
+ *
+ * Returns: the search flags.
+ */
 HexSearchFlags
 hex_search_info_get_flags (HexSearchInfo *self)
 {
@@ -117,6 +137,13 @@ hex_search_info_get_flags (HexSearchInfo *self)
 	return self->flags;
 }
 
+/**
+ * hex_search_info_get_found:
+ *
+ * Gets whether a search result has been found.
+ *
+ * Returns: `TRUE` if a search result was found.
+ */
 gboolean
 hex_search_info_get_found (HexSearchInfo *self)
 {
@@ -125,6 +152,14 @@ hex_search_info_get_found (HexSearchInfo *self)
 	return self->found;
 }
 
+/**
+ * hex_search_info_get_found_offset:
+ *
+ * Gets the offset of a located search result, if applicable. If `:found` is
+ * false, the result is undefined.
+ *
+ * Returns: offset of the located search result.
+ */
 gint64
 hex_search_info_get_found_offset (HexSearchInfo *self)
 {
@@ -133,6 +168,14 @@ hex_search_info_get_found_offset (HexSearchInfo *self)
 	return self->found_offset;
 }
 
+/**
+ * hex_search_info_get_found_len:
+ *
+ * Gets the length in bytes of the search result, if applicable. If `:found` is
+ * false, the result is undefined.
+ *
+ * Returns: length in bytes of the located search result.
+ */
 size_t
 hex_search_info_get_found_len (HexSearchInfo *self)
 {
@@ -151,6 +194,15 @@ _hex_search_info_set_pos (HexSearchInfo *self, gint64 pos)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_POS]);
 }
 
+/**
+ * hex_search_info_get_pos:
+ *
+ * Gets the offset of the `:pos` iterator. This is not to be confused with the
+ * `:found-offset`. In most cases you will not need to obtain the value of
+ * `:pos` unless you are implementing a customized search object or widget.
+ *
+ * Returns: the position of the `:pos` iterator (as offset).
+ */
 gint64
 hex_search_info_get_pos (HexSearchInfo *self)
 {
@@ -269,31 +321,66 @@ hex_search_info_class_init (HexSearchInfoClass *klass)
 
 	/* PROPERTIES */
 
+	/**
+	 * HexSearchInfo:what:
+	 *
+	 * The raw bytes of search query (ie, 'what' is being searched for).
+	 */
 	properties[PROP_WHAT] = g_param_spec_boxed ("what", NULL, NULL,
 			G_TYPE_BYTES,
 			G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | default_flags);
 
+	/**
+	 * HexSearchInfo:start:
+	 *
+	 * The requested start offset of the search query.
+	 */
 	properties[PROP_START] = g_param_spec_int64 ("start", NULL, NULL,
 			0, INT64_MAX, 0,
 			G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | default_flags);
 
+	/**
+	 * HexSearchInfo:flags:
+	 *
+	 * The flags associated with the search query.
+	 */
 	properties[PROP_FLAGS] = g_param_spec_flags ("flags", NULL, NULL,
 			HEX_TYPE_SEARCH_FLAGS,
 			HEX_SEARCH_NONE,
 			G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | default_flags);
 
+	/**
+	 * HexSearchInfo:pos:
+	 *
+	 * Offset position of the iterator.
+	 */
 	properties[PROP_POS] = g_param_spec_int64 ("pos", NULL, NULL,
 			0, INT64_MAX, 0,
 			G_PARAM_READABLE | default_flags);
 
+	/**
+	 * HexSearchInfo:found:
+	 *
+	 * Whether a search result has been found.
+	 */
 	properties[PROP_FOUND] = g_param_spec_boolean ("found", NULL, NULL,
 			FALSE,
 			G_PARAM_READABLE | default_flags);
 
+	/**
+	 * HexSearchInfo:found-offset:
+	 *
+	 * The offset of a located search result.
+	 */
 	properties[PROP_FOUND_OFFSET] = g_param_spec_int64 ("found-offset", NULL, NULL,
 			0, INT64_MAX, 0,
 			G_PARAM_READABLE | default_flags);
 
+	/**
+	 * HexSearchInfo:found-len:
+	 *
+	 * The length in bytes of the search result.
+	 */
 	properties[PROP_FOUND_LEN] = g_param_spec_ulong ("found-len", NULL, NULL,
 			0, SIZE_MAX, 0,
 			G_PARAM_READABLE | default_flags);
@@ -301,6 +388,14 @@ hex_search_info_class_init (HexSearchInfoClass *klass)
 	g_object_class_install_properties (object_class, N_PROPERTIES, properties);
 }
 
+/**
+ * _hex_search_info_found:
+ * @found_offset: offset where the search result was found
+ * @found_len: length in bytes of the search result
+ *
+ * Broadcasts that a search result has been found at @found_offset of length
+ * @found_len, while emitting the associated property notifications.
+ */
 void
 _hex_search_info_found (HexSearchInfo *self, gint64 found_offset, size_t found_len)
 {
