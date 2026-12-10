@@ -14,7 +14,6 @@ G_BEGIN_DECLS
 G_DECLARE_FINAL_TYPE (HexAutoHighlight, hex_auto_highlight, HEX, AUTO_HIGHLIGHT, GObject)
 
 HexAutoHighlight *hex_auto_highlight_new (HexDocument *document, HexSearchInfo *search_info);
-void hex_auto_highlight_add_highlight (HexAutoHighlight *self, HexHighlight *highlight);
 HexHighlightList *hex_auto_highlight_get_highlights (HexAutoHighlight *self);
 HexDocument *hex_auto_highlight_get_document (HexAutoHighlight *self);
 void hex_auto_highlight_set_search_info (HexAutoHighlight *self, HexSearchInfo *search_info);

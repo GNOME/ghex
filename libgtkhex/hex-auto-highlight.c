@@ -33,6 +33,8 @@ static guint signals[N_SIGNALS];
 
 G_DEFINE_FINAL_TYPE (HexAutoHighlight, hex_auto_highlight, G_TYPE_OBJECT)
 
+static void _hex_auto_highlight_add_highlight (HexAutoHighlight *self, HexHighlight *highlight);
+
 #if 0
 static void
 _hex_auto_highlight_sort (HexAutoHighlight *self)
@@ -135,7 +137,7 @@ refresh_fiber (gpointer user_data)
 			highlight = hex_highlight_new ();
 			hex_highlight_update (highlight, start_offset, end_offset);
 
-			hex_auto_highlight_add_highlight (self, highlight);
+			_hex_auto_highlight_add_highlight (self, highlight);
 		}
 
 		/* Update percent */
@@ -190,8 +192,8 @@ hex_auto_highlight_refresh (HexAutoHighlight *self)
 }
 
 /* Transfer none */
-void
-hex_auto_highlight_add_highlight (HexAutoHighlight *self, HexHighlight *highlight)
+static void
+_hex_auto_highlight_add_highlight (HexAutoHighlight *self, HexHighlight *highlight)
 {
 	g_return_if_fail (HEX_IS_AUTO_HIGHLIGHT (self));
 	g_return_if_fail (HEX_IS_HIGHLIGHT (highlight));
