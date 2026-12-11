@@ -7,6 +7,20 @@
 #include "hex-highlight-private.h"
 #include "util.h"
 
+/**
+ * HexView:
+ *
+ * `HexView` is an abstract class which represents any widget which can view a
+ * [type@Hex.Document].
+ *
+ * It cannot be instantiated on its own, but rather serves as a base class to
+ * be derived from, which sets up the basic properties and signals required.
+ *
+ * Unless you are implementing a custom widget to view a `HexDocument`, you do
+ * not need to know much about the underlying implementation. However, since
+ * all descendant objects such as [type@Hex.Widget] derive from `HexView`, you
+ * will often use `HexView` methods when utilizing such descendant objects.
+ */
 enum
 {
 	PROP_0,
@@ -182,8 +196,16 @@ hex_view_selection_real_set_selection_anchor (HexSelection *selection, gint64 se
 	HEX_SELECTION_CLASS(hex_view_selection_parent_class)->set_selection_anchor (selection, selection_anchor);
 }
 
-/* --- */
 
+/**
+ * hex_view_set_document:
+ * @document: (nullable) (transfer none): the document, or `NULL`
+ *
+ * Sets the document to be associated with the view.
+ *
+ * If @document is `NULL`, a new blank document, owned by the `HexView`, will
+ * be created.
+ */
 void
 hex_view_set_document (HexView *self, HexDocument *document)
 {
@@ -232,6 +254,15 @@ hex_view_get_document (HexView *self)
 	return priv->document;
 }
 
+/**
+ * hex_view_set_cpl:
+ * @cpl: characters per line
+ *
+ * Sets the number of characters per line (`cpl`) for the view.
+ *
+ * How if at all this property should interact with whether
+ * [property@Hex.View:auto-geometry] is set is left to the implementation.
+ */
 void
 hex_view_set_cpl (HexView *self, int cpl)
 {
@@ -248,8 +279,13 @@ hex_view_set_cpl (HexView *self, int cpl)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_CPL]);
 }
 
-/* transfer none */
-
+/**
+ * hex_view_get_cpl:
+ *
+ * Gets the number of characters per line (`cpl`).
+ *
+ * Returns: the number of characters per line.
+ */
 int
 hex_view_get_cpl (HexView *self)
 {
@@ -262,6 +298,16 @@ hex_view_get_cpl (HexView *self)
 	return priv->cpl;
 }
 
+/**
+ * hex_view_set_auto_geometry:
+ * @auto_geometry:
+ *
+ * Sets whether the view should use auto-geometry; ie, if it should calculate
+ * characters per line on its own, typically based upon the widget size.
+ *
+ * How this property may interact with [property@Hex.View:cpl] is
+ * implementation-defined.
+ */
 void
 hex_view_set_auto_geometry (HexView *self, gboolean auto_geometry)
 {
@@ -276,6 +322,13 @@ hex_view_set_auto_geometry (HexView *self, gboolean auto_geometry)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_AUTO_GEOMETRY]);
 }
 
+/**
+ * hex_view_get_auto_geometry:
+ *
+ * Gets whether auto-geometry is set.
+ *
+ * Returns: `TRUE` if auto-geometry is set; `FALSE` otherwise.
+ */
 gboolean
 hex_view_get_auto_geometry (HexView *self)
 {
@@ -288,7 +341,15 @@ hex_view_get_auto_geometry (HexView *self)
 	return priv->auto_geometry;
 }
 
-/* transfer none */
+/**
+ * hex_view_set_vadjustment:
+ * @vadj: (nullable) (transfer none): the vertical adjustment, or `NULL`
+ *
+ * Sets the vertical adjustment of the `HexView`.
+ *
+ * If @vadj is `NULL`, a new zeroed-out adjustment, owned by the `HexView`,
+ * will be created.
+ */
 void
 hex_view_set_vadjustment (HexView *self, GtkAdjustment *vadj)
 {
@@ -337,6 +398,18 @@ hex_view_get_vadjustment (HexView *self)
 	return priv->vadj;
 }
 
+/**
+ * hex_view_get_font:
+ *
+ * Gets the string representation of the font being used by the view.
+ *
+ * The string is owned by the `HexView` and must not be freed.
+ *
+ * See [id@hex_view_set_font] for more information as to what this string
+ * means.
+ *
+ * Returns: the font string
+ */
 const char *
 hex_view_get_font (HexView *self)
 {
@@ -349,6 +422,19 @@ hex_view_get_font (HexView *self)
 	return priv->font;
 }
 
+/**
+ * hex_view_set_font:
+ * @font: font description string
+ *
+ * Sets the font to be used by the `HexView`.
+ *
+ * The @font string must meet the criteria of a string representation of a font
+ * in the standard Pango format. See [func@Pango.FontDescription.from_string]
+ * for more details.
+ *
+ * If a font is passed to this method that does not meet validation by Pango, a
+ * runtime warning will be issued and the font will not be set.
+ */
 void
 hex_view_set_font (HexView *self, const char *font)
 {
@@ -378,6 +464,12 @@ hex_view_set_font (HexView *self, const char *font)
 	gtk_widget_queue_resize (GTK_WIDGET(self));
 }
 
+/**
+ * hex_view_set_blink_cursor:
+ * @blink: `TRUE` if the cursor should blink; `FALSE` otherwise
+ *
+ * Sets whether the cursor should blink.
+ */
 void
 hex_view_set_blink_cursor (HexView *self, gboolean blink)
 {
@@ -388,6 +480,13 @@ hex_view_set_blink_cursor (HexView *self, gboolean blink)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_BLINK_CURSOR]);
 }
 
+/**
+ * hex_view_get_blink_cursor:
+ *
+ * Gets whether the cursor should blink.
+ *
+ * Returns: `TRUE` if the cursor should blink, or `FALSE` otherwise.
+ */
 gboolean
 hex_view_get_blink_cursor (HexView *self)
 {
@@ -396,7 +495,13 @@ hex_view_get_blink_cursor (HexView *self)
 	return priv->blink_cursor;
 }
 
-/* transfer none */
+/**
+ * hex_view_set_selection:
+ * @selection: the selection, or `NULL` for no selection
+ *
+ * Sets the `HexSelection` to show the primary selection (ie, cursor position,
+ * selected region, etc.) of the `HexView`.
+ */
 void
 hex_view_set_selection (HexView *self, HexSelection *selection)
 {
@@ -429,7 +534,12 @@ hex_view_get_selection (HexView *self)
 	return priv->selection;
 }
 
-/* transfer none */
+/**
+ * hex_view_set_marks:
+ * @marks: a list model of [type@Hex.Mark], or `NULL` for no marks
+ *
+ * Sets the marks to be associated with the view.
+ */
 void
 hex_view_set_marks (HexView *self, GListModel *marks)
 {
@@ -461,7 +571,12 @@ hex_view_get_marks (HexView *self)
 	return priv->marks;
 }
 
-/* transfer none */
+/**
+ * hex_view_set_auto_highlights:
+ * @auto_highlights: a list model of type [type@Hex.AutoHighlight]
+ *
+ * Sets the auto-highlights to be connected with the view.
+ */
 void
 hex_view_set_auto_highlights (HexView *self, GListModel *auto_highlights)
 {
@@ -496,6 +611,16 @@ hex_view_get_auto_highlights (HexView *self)
 	return priv->auto_highlights;
 }
 
+/**
+ * hex_view_get_n_vis_lines:
+ *
+ * Gets the number of currently visible lines in the `HexView`.
+ *
+ * This is not to be confused with the number of total lines in the entirety of
+ * the document.
+ *
+ * Returns: the number of visible lines
+ */
 int
 hex_view_get_n_vis_lines (HexView *self)
 {
@@ -511,6 +636,18 @@ hex_view_get_n_vis_lines (HexView *self)
 	return retval;
 }
 
+/**
+ * hex_view_set_insert_mode:
+ * @insert_mode: `TRUE` for insert mode; `FALSE` for overwrite mode
+ *
+ * Sets whether the view should be in insert mode (`TRUE`) or overwrite mode
+ * (`FALSE`).
+ *
+ * Insert mode is meant to work under the general assumption that the document
+ * size can change. Overwrite mode is meant to work under the assumption that
+ * the document size must remain constant, which is often important when
+ * working with hex documents.
+ */
 void
 hex_view_set_insert_mode (HexView *self, gboolean insert_mode)
 {
@@ -525,6 +662,12 @@ hex_view_set_insert_mode (HexView *self, gboolean insert_mode)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_INSERT_MODE]);
 }
 
+/**
+ * hex_view_get_insert_mode:
+ *
+ * Gets whether the view is in insert mode (`TRUE`) or overwrite mode
+ * (`FALSE`).
+ */
 gboolean
 hex_view_get_insert_mode (HexView *self)
 {
@@ -619,6 +762,13 @@ insert_ahl_fiber (gpointer user_data)
 	return dex_future_new_true ();
 }
 
+// FIXME - I think, writing the docs, this should maybe return a future. Otherwise it can't be cancelled and it's a bit unclear that it's asynchronous but with no control over what happens.
+/**
+ * hex_view_insert_auto_highlight:
+ * @auto_highlight: an auto-highlight
+ *
+ * Insert an auto-highlight into the document, and refresh it immediately.
+ */
 void
 hex_view_insert_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight)
 {
@@ -638,6 +788,15 @@ hex_view_insert_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight)
 	dex_future_disown (g_steal_pointer (&future));
 }
 
+/**
+ * hex_view_remove_auto_highlight:
+ * @auto_highlight: the auto-highlight to remove
+ *
+ * Removes an auto-highlight from the view.
+ *
+ * Returns: `TRUE` if the auto-highlight was found and removed; `FALSE` if the
+ *   auto-highlight was not found (and therefore not removed).
+ */
 gboolean
 hex_view_remove_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight)
 {
@@ -657,6 +816,11 @@ hex_view_remove_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight)
 	return TRUE;
 }
 
+/**
+ * hex_view_clear_auto_highlights:
+ *
+ * Removes all auto-highlights from the view.
+ */
 void
 hex_view_clear_auto_highlights (HexView *self)
 {
@@ -731,6 +895,18 @@ get_char_metrics (HexView *self, int *width_retval, int *height_retval)
 	pango_font_metrics_unref (metrics);
 }
 
+/**
+ * hex_view_get_char_width:
+ *
+ * Gets the width in pixels of an individual character with the `HexView`.
+ *
+ * Since only monospace fonts are supported, this size should remain reasonably
+ * accurate for all characters within a font. However, it should mostly just be
+ * used for size estimation purposes and should not be assumed to be
+ * infallible.
+ *
+ * Returns: the character width
+ */
 int
 hex_view_get_char_width (HexView *self)
 {
@@ -743,6 +919,18 @@ hex_view_get_char_width (HexView *self)
 	return retval;
 }
 
+/**
+ * hex_view_get_char_height:
+ *
+ * Gets the height in pixels of an individual character with the `HexView`.
+ *
+ * Since only monospace fonts are supported, this size should remain reasonably
+ * accurate for all characters within a font. However, it should mostly just be
+ * used for size estimation purposes and should not be assumed to be
+ * infallible.
+ *
+ * Returns: the character height
+ */
 int
 hex_view_get_char_height (HexView *self)
 {
@@ -1015,50 +1203,112 @@ hex_view_class_init (HexViewClass *klass)
 
 	widget_class->size_allocate = hex_view_size_allocate;
 
+	/**
+	 * HexView:document:
+	 *
+	 * The document associated with the view.
+	 */
 	properties[PROP_DOCUMENT] = g_param_spec_object ("document", NULL, NULL,
 			HEX_TYPE_DOCUMENT,
 			default_flags | G_PARAM_READWRITE);
 
+	/**
+	 * HexView:cpl:
+	 *
+	 * Characters per line (`cpl`) for the view.
+	 */
 	properties[PROP_CPL] = g_param_spec_int ("cpl", NULL, NULL,
 			1, 10000, 1,
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
 
+	/**
+	 * HexView:auto-geometry:
+	 *
+	 * Whether the view should use auto-geometry; ie, if it should calculate
+	 * characters per line on its own.
+	 */
 	properties[PROP_AUTO_GEOMETRY] = g_param_spec_boolean ("auto-geometry", NULL, NULL,
 			TRUE,
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
 
+	/**
+	 * HexView:font:
+	 *
+	 * String representation of the font of the view.
+	 */
 	properties[PROP_FONT] = g_param_spec_string ("font", NULL, NULL,
 			"monospace 10",
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
 
+	/**
+	 * HexView:char-width:
+	 *
+	 * Character width, in pixels.
+	 */
 	properties[PROP_CHAR_WIDTH] = g_param_spec_int ("char-width", NULL, NULL,
 			0, 1000, 10,
 			default_flags | G_PARAM_READABLE);
 
+	/**
+	 * HexView:char-height:
+	 *
+	 * Character height, in pixels.
+	 */
 	properties[PROP_CHAR_HEIGHT] = g_param_spec_int ("char-height", NULL, NULL,
 			0, 1000, 10,
 			default_flags | G_PARAM_READABLE);
 
+	/**
+	 * HexView:blink-cursor:
+	 *
+	 * Whether the cursor should blink.
+	 */
 	properties[PROP_BLINK_CURSOR] = g_param_spec_boolean ("blink-cursor", NULL, NULL,
 			FALSE,
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
 
+	/**
+	 * HexView:selection:
+	 *
+	 * Primary selection of the view.
+	 */
 	properties[PROP_SELECTION] = g_param_spec_object ("selection", NULL, NULL,
 			HEX_TYPE_SELECTION,
 			default_flags | G_PARAM_READWRITE);
 
+	/**
+	 * HexView:marks:
+	 *
+	 * A list model of type [type@Hex.Mark] of the marks of the view.
+	 */
 	properties[PROP_MARKS] = g_param_spec_object ("marks", NULL, NULL,
 			G_TYPE_LIST_MODEL,
 			default_flags | G_PARAM_READWRITE);
 
+	/**
+	 * HexView:auto-highlights:
+	 *
+	 * A list model of type [type@Hex.AutoHighlight] of the auto-highlights in
+	 * the view.
+	 */
 	properties[PROP_AUTO_HIGHLIGHTS] = g_param_spec_object ("auto-highlights", NULL, NULL,
 			G_TYPE_LIST_MODEL,
 			default_flags | G_PARAM_READWRITE);
 
+	/**
+	 * HexView:n-vis-lines:
+	 *
+	 * The number of visible lines in the view.
+	 */
 	properties[PROP_N_VIS_LINES] = g_param_spec_int ("n-vis-lines", NULL, NULL,
 			0, INT_MAX, 0,
 			default_flags | G_PARAM_READABLE);
 
+	/**
+	 * HexView:insert-mode:
+	 *
+	 * Whether the view is in insert mode (`TRUE`) or overwrite mode (`FALSE`).
+	 */
 	properties[PROP_INSERT_MODE] = g_param_spec_boolean ("insert-mode", NULL, NULL,
 			FALSE,
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
