@@ -64,8 +64,8 @@ typedef struct
 	char *font;
 	gboolean blink_cursor;
 	HexSelection *selection;
-	GListModel *marks;
-	GListModel *auto_highlights;
+	HexMarkList *marks;
+	HexAutoHighlightList *auto_highlights;
 	gboolean insert_mode;
 	gboolean finding_highlight;
 	gboolean vadj_delegated;
@@ -541,19 +541,21 @@ hex_view_get_selection (HexView *self)
  * Sets the marks to be associated with the view.
  */
 void
-hex_view_set_marks (HexView *self, GListModel *marks)
+hex_view_set_marks (HexView *self, HexMarkList *marks)
 {
-	HexViewPrivate *priv = hex_view_get_instance_private (self);
+	HexViewPrivate *priv;
 
-	g_clear_object (&priv->marks);
+	g_return_if_fail (HEX_IS_VIEW (self));
+	g_return_if_fail (HEX_IS_MARK_LIST (marks));
+	
+	priv = hex_view_get_instance_private (self);
 
-	if (marks && g_list_model_get_item_type (marks) == HEX_TYPE_MARK)
+	if (g_set_object (&priv->marks, marks))
 	{
-		priv->marks =  g_object_ref (marks);
 		g_signal_connect_object (priv->marks, "items-changed", G_CALLBACK(gtk_widget_queue_draw), self, G_CONNECT_SWAPPED);
-	}
 
-	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_MARKS]);
+		g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_MARKS]);
+	}
 }
 
 /**
@@ -563,7 +565,7 @@ hex_view_set_marks (HexView *self, GListModel *marks)
  *
  * Returns: (transfer none): a list model of marks
  */
-GListModel *
+HexMarkList *
 hex_view_get_marks (HexView *self)
 {
 	HexViewPrivate *priv = hex_view_get_instance_private (self);
@@ -578,22 +580,21 @@ hex_view_get_marks (HexView *self)
  * Sets the auto-highlights to be connected with the view.
  */
 void
-hex_view_set_auto_highlights (HexView *self, GListModel *auto_highlights)
+hex_view_set_auto_highlights (HexView *self, HexAutoHighlightList *auto_highlights)
 {
 	HexViewPrivate *priv;
 	
 	g_return_if_fail (HEX_IS_VIEW (self));
-	g_return_if_fail (G_IS_LIST_MODEL (auto_highlights) && g_list_model_get_item_type (auto_highlights) == HEX_TYPE_AUTO_HIGHLIGHT);
+	g_return_if_fail (HEX_IS_AUTO_HIGHLIGHT_LIST (auto_highlights));
 
 	priv = hex_view_get_instance_private (self);
 
-	g_clear_object (&priv->auto_highlights);
+	if (g_set_object (&priv->auto_highlights, auto_highlights))
+	{
+		g_signal_connect_object (priv->auto_highlights, "items-changed", G_CALLBACK(gtk_widget_queue_draw), self, G_CONNECT_SWAPPED);
 
-	priv->auto_highlights =  g_object_ref (auto_highlights);
-
-	g_signal_connect_object (priv->auto_highlights, "items-changed", G_CALLBACK(gtk_widget_queue_draw), self, G_CONNECT_SWAPPED);
-
-	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_AUTO_HIGHLIGHTS]);
+		g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_AUTO_HIGHLIGHTS]);
+	}
 }
 
 /**
@@ -603,7 +604,7 @@ hex_view_set_auto_highlights (HexView *self, GListModel *auto_highlights)
  *
  * Returns: (transfer none): a list model of highlights
  */
-GListModel *
+HexAutoHighlightList *
 hex_view_get_auto_highlights (HexView *self)
 {
 	HexViewPrivate *priv = hex_view_get_instance_private (self);
@@ -686,7 +687,6 @@ static void
 ahl_refresh_complete_cb (HexView *self, HexAutoHighlight *auto_highlight)
 {
 	HexViewPrivate *priv = hex_view_get_instance_private (self);
-	guint ahl_pos;
 
 	/* Emit an ::items-changed signal to signify that an individual item has
 	 * changed *within* the list, to force a redraw. Note that this is somewhat
@@ -697,9 +697,15 @@ ahl_refresh_complete_cb (HexView *self, HexAutoHighlight *auto_highlight)
 	 * FIXME/TODO: Do we want our own custom listmodel with its own refresh
 	 * signal? Need to decide that before finalizing this API.
 	 */
-	if (g_list_store_find (G_LIST_STORE(priv->auto_highlights), auto_highlight, &ahl_pos))
+	for (guint i = 0; i < g_list_model_get_n_items (G_LIST_MODEL(priv->auto_highlights)); ++i)
 	{
-		g_list_model_items_changed (priv->auto_highlights, ahl_pos, 0, 0);
+		g_autoptr(HexAutoHighlight) ahl = g_list_model_get_item (G_LIST_MODEL(priv->auto_highlights), i);
+
+		if (ahl == auto_highlight)
+		{
+			g_list_model_items_changed (G_LIST_MODEL(priv->auto_highlights), 0, 0, 0);
+			return;
+		}
 	}
 }
 
@@ -737,7 +743,7 @@ insert_ahl_fiber (gpointer user_data)
 	auto_highlight = data->auto_highlight;
 	priv = hex_view_get_instance_private (self);
 
-	g_list_store_append (G_LIST_STORE(priv->auto_highlights), auto_highlight);
+	hex_auto_highlight_list_append (priv->auto_highlights, auto_highlight);
 
 	g_signal_connect_object (auto_highlight, "refresh-complete", G_CALLBACK(ahl_refresh_complete_cb), self, G_CONNECT_SWAPPED); 
 
@@ -793,27 +799,18 @@ hex_view_insert_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight)
  * @auto_highlight: the auto-highlight to remove
  *
  * Removes an auto-highlight from the view.
- *
- * Returns: `TRUE` if the auto-highlight was found and removed; `FALSE` if the
- *   auto-highlight was not found (and therefore not removed).
  */
-gboolean
+void
 hex_view_remove_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight)
 {
-	guint pos;
 	HexViewPrivate *priv;
 
-	g_return_val_if_fail (HEX_IS_VIEW (self), FALSE);
-	g_return_val_if_fail (HEX_IS_AUTO_HIGHLIGHT (auto_highlight), FALSE);
+	g_return_if_fail (HEX_IS_VIEW (self));
+	g_return_if_fail (HEX_IS_AUTO_HIGHLIGHT (auto_highlight));
 
 	priv = hex_view_get_instance_private (self);
 
-	if (! g_list_store_find (G_LIST_STORE(priv->auto_highlights), auto_highlight, &pos))
-		return FALSE;
-
-	g_list_store_remove (G_LIST_STORE(priv->auto_highlights), pos);
-
-	return TRUE;
+	hex_auto_highlight_list_remove (priv->auto_highlights, auto_highlight);
 }
 
 /**
@@ -830,7 +827,7 @@ hex_view_clear_auto_highlights (HexView *self)
 
 	priv = hex_view_get_instance_private (self);
 
-	g_list_store_remove_all (G_LIST_STORE(priv->auto_highlights));
+	hex_auto_highlight_list_remove_all (priv->auto_highlights);
 }
 
 static void
@@ -1163,13 +1160,11 @@ hex_view_dispose (GObject *object)
 
 	if (priv->marks)
 	{
-		for (guint i = 0; i < g_list_model_get_n_items (priv->marks); ++i)
+		for (guint i = 0; i < g_list_model_get_n_items (G_LIST_MODEL(priv->marks)); ++i)
 		{
-			HexMark *mark = g_list_model_get_item (priv->marks, i);
+			g_autoptr(HexMark) mark = g_list_model_get_item (G_LIST_MODEL(priv->marks), i);
 
 			g_signal_handlers_disconnect_by_data (mark, self);
-
-			g_object_unref (mark);
 		}
 
 		g_clear_object (&priv->marks);
@@ -1282,7 +1277,7 @@ hex_view_class_init (HexViewClass *klass)
 	 * A list model of type [type@Hex.Mark] of the marks of the view.
 	 */
 	properties[PROP_MARKS] = g_param_spec_object ("marks", NULL, NULL,
-			G_TYPE_LIST_MODEL,
+			HEX_TYPE_MARK_LIST,
 			default_flags | G_PARAM_READWRITE);
 
 	/**
@@ -1292,7 +1287,7 @@ hex_view_class_init (HexViewClass *klass)
 	 * the view.
 	 */
 	properties[PROP_AUTO_HIGHLIGHTS] = g_param_spec_object ("auto-highlights", NULL, NULL,
-			G_TYPE_LIST_MODEL,
+			HEX_TYPE_AUTO_HIGHLIGHT_LIST,
 			default_flags | G_PARAM_READWRITE);
 
 	/**
@@ -1355,13 +1350,15 @@ hex_view_init (HexView *self)
 
 	/* Set up a dummy marks model - this property will almost certainly be subsequently bound to its parent's */
 	{
-		g_autoptr(GListStore) store = g_list_store_new (HEX_TYPE_MARK);
-		hex_view_set_marks (self, G_LIST_MODEL(store));
+		g_autoptr(HexMarkList) marks = hex_mark_list_new ();
+
+		hex_view_set_marks (self, marks);
 	}
 
 	{
-		g_autoptr(GListStore) store = g_list_store_new (HEX_TYPE_AUTO_HIGHLIGHT);
-		hex_view_set_auto_highlights (self, G_LIST_MODEL(store));
+		g_autoptr(HexAutoHighlightList) auto_highlights = hex_auto_highlight_list_new ();
+
+		hex_view_set_auto_highlights (self, auto_highlights);
 	}
 }
 
@@ -1379,9 +1376,15 @@ custom_color_notify_cb (HexView *self, GParamSpec *pspec, HexMark *mark)
 
 	// FIXME - same 'API abuse' comment applies here as with auto_highlights.
 
-	g_list_model_items_changed (priv->marks, 0, 0, 0);
+	g_list_model_items_changed (G_LIST_MODEL(priv->marks), 0, 0, 0);
 }
 
+/**
+ * hex_view_add_mark:
+ * @mark: mark to add
+ *
+ * Adds a mark to the internal list owned by the view.
+ */
 void
 hex_view_add_mark (HexView *self, HexMark *mark)
 {
@@ -1395,32 +1398,28 @@ hex_view_add_mark (HexView *self, HexMark *mark)
 
 	g_signal_connect_object (mark, "notify::custom-color", G_CALLBACK(custom_color_notify_cb), self, G_CONNECT_SWAPPED);
 
-	g_list_store_append (G_LIST_STORE(priv->marks), mark);
+	hex_mark_list_append (priv->marks, mark);
 }
 
 /**
  * hex_view_delete_mark:
  * @mark: The [class@Hex.Mark] to delete
  *
- * Delete a mark from the internal list held by the `HexView`.
+ * Delete a mark from the internal list held by the view.
  */
 void
 hex_view_delete_mark (HexView *self, HexMark *mark)
 {
 	HexViewPrivate *priv;
-	guint pos;
 
 	g_return_if_fail (HEX_IS_VIEW (self));
 	g_return_if_fail (HEX_IS_MARK (mark));
 
 	priv = hex_view_get_instance_private (self);
 
-	if (! g_list_store_find (G_LIST_STORE(priv->marks), mark, &pos))
-		return;
-
 	g_signal_handlers_disconnect_by_data (mark, self);
 
-	g_list_store_remove (G_LIST_STORE(priv->marks), pos);
+	hex_mark_list_remove (priv->marks, mark);
 }
 
 /**

@@ -222,7 +222,7 @@ render_highlights__auto_highlights (HexTextEditable *self, GtkSnapshot *snapshot
 
 	g_return_if_fail (render_single_highlight != NULL);
 
-	auto_highlights = hex_view_get_auto_highlights (HEX_VIEW(self));
+	auto_highlights = G_LIST_MODEL(hex_view_get_auto_highlights (HEX_VIEW(self)));
 	if (! auto_highlights)
 		return;
 
@@ -281,7 +281,7 @@ render_highlights__marks (HexTextEditable *self, GtkSnapshot *snapshot, int line
 
 	g_assert (render_func != NULL);
 
-	marks = hex_view_get_marks (HEX_VIEW(self));
+	marks = G_LIST_MODEL(hex_view_get_marks (HEX_VIEW(self)));
 
 	if (! marks)
 		return;

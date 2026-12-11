@@ -7,7 +7,9 @@
 #include "hex-document.h"
 #include "hex-selection.h"
 #include "hex-mark.h"
+#include "hex-mark-list.h"
 #include "hex-auto-highlight.h"
+#include "hex-auto-highlight-list.h"
 
 G_BEGIN_DECLS
 
@@ -35,19 +37,18 @@ void hex_view_set_blink_cursor (HexView *self, gboolean blink);
 gboolean hex_view_get_blink_cursor (HexView *self);
 void hex_view_set_selection (HexView *self, HexSelection *selection);
 HexSelection * hex_view_get_selection (HexView *self);
-void hex_view_set_marks (HexView *self, GListModel *marks);
-GListModel * hex_view_get_marks (HexView *self);
-void hex_view_set_auto_highlights (HexView *self, GListModel *auto_highlights);
-GListModel * hex_view_get_auto_highlights (HexView *self);
+void hex_view_set_marks (HexView *self, HexMarkList *marks);
+HexMarkList * hex_view_get_marks (HexView *self);
+void hex_view_set_auto_highlights (HexView *self, HexAutoHighlightList *auto_highlights);
+HexAutoHighlightList * hex_view_get_auto_highlights (HexView *self);
 int hex_view_get_n_vis_lines (HexView *self);
 void hex_view_set_insert_mode (HexView *self, gboolean insert_mode);
 gboolean hex_view_get_insert_mode (HexView *self);
 
 void hex_view_insert_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight);
-gboolean hex_view_remove_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight);
+void hex_view_remove_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight);
 void hex_view_clear_auto_highlights (HexView *self);
 
-//HexMark *hex_view_add_mark (HexView *self, gint64 start, gint64 end, GdkRGBA *color);
 void hex_view_add_mark (HexView *self, HexMark *mark);
 void hex_view_delete_mark (HexView *self, HexMark *mark);
 void hex_view_goto_mark (HexView *self, HexMark *mark);
