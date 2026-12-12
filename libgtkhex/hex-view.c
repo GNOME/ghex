@@ -333,16 +333,7 @@ hex_view_get_auto_geometry (HexView *self)
 	return priv->auto_geometry;
 }
 
-/**
- * hex_view_set_vadjustment:
- * @vadj: (nullable) (transfer none): the vertical adjustment, or `NULL`
- *
- * Sets the vertical adjustment of the `HexView`.
- *
- * If @vadj is `NULL`, a new zeroed-out adjustment, owned by the `HexView`,
- * will be created.
- */
-void
+static void
 hex_view_set_vadjustment (HexView *self, GtkAdjustment *vadj)
 {
 	HexViewPrivate *priv;
@@ -369,25 +360,6 @@ hex_view_set_vadjustment (HexView *self, GtkAdjustment *vadj)
 	}
 
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_VADJUSTMENT]);
-}
-
-/**
- * hex_view_get_vadjustment:
- *
- * Gets the vertical adjustment connected with the view.
- *
- * Returns: (transfer none): the adjustment
- */
-GtkAdjustment *
-hex_view_get_vadjustment (HexView *self)
-{
-	HexViewPrivate *priv;
-
-	g_return_val_if_fail (HEX_IS_VIEW (self), NULL);
-
-	priv = hex_view_get_instance_private (self);
-
-	return priv->vadj;
 }
 
 /**

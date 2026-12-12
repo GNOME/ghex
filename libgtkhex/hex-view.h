@@ -27,8 +27,6 @@ void hex_view_set_cpl (HexView *self, int cpl);
 int hex_view_get_cpl (HexView *self);
 void hex_view_set_auto_geometry (HexView *self, gboolean auto_geometry);
 gboolean hex_view_get_auto_geometry (HexView *self);
-void hex_view_set_vadjustment (HexView *self, GtkAdjustment *vadj);
-GtkAdjustment * hex_view_get_vadjustment (HexView *self);
 const char * hex_view_get_font (HexView *self);
 void hex_view_set_font (HexView *self, const char *font);
 int hex_view_get_char_width (HexView *self);

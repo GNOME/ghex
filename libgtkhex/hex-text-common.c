@@ -124,7 +124,7 @@ hex_text_common_get_cursor_display_line_ends (HexText *self, int count)
 	HexSelection *selection = hex_view_get_selection (HEX_VIEW(self));
 	const gint64 cursor_pos = hex_selection_get_cursor_pos (selection);
 	const int cpl = hex_view_get_cpl (HEX_VIEW(self));
-	GtkAdjustment *adj = hex_view_get_vadjustment (HEX_VIEW(self));
+	GtkAdjustment *adj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
 	HexTextRenderData *render_data = hex_text_get_render_data (self);
 	int rel_line_num;
 	guint abs_line_num;

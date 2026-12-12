@@ -44,7 +44,7 @@ released_cb (HexText *self, int n_press, double x, double y, GtkGestureClick *UN
 		y -= TOP_LINE_MARGIN;
 
 	{
-		GtkAdjustment *vadj = hex_view_get_vadjustment (HEX_VIEW(self));
+		GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
 		int num_lines = hex_view_get_n_vis_lines (HEX_VIEW(self));
 		int click_line = (int)y / render_data->line_height;
 		int rel_y = (int)y % render_data->line_height;
@@ -79,7 +79,7 @@ single_left_click_cb (HexText *self, int n_press, double x, double y, GtkGesture
 		y -= TOP_LINE_MARGIN;
 
 	{
-		GtkAdjustment *vadj = hex_view_get_vadjustment (HEX_VIEW(self));
+		GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
 		int num_lines = hex_view_get_n_vis_lines (HEX_VIEW(self));
 		int click_line = (int)(y - render_data->fine_translate_value) / render_data->line_height;
 		int rel_y = (int)(y - render_data->fine_translate_value) % render_data->line_height;
@@ -120,7 +120,7 @@ drag_cb (HexText *self, double offset_x, double offset_y, GtkGestureDrag *gestur
 			scroll = GTK_SCROLL_STEP_DOWN;
 
 		{
-			GtkAdjustment *vadj = hex_view_get_vadjustment (HEX_VIEW(self));
+			GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
 			int num_lines = hex_view_get_n_vis_lines (HEX_VIEW(self));
 			int drag_line = (int)(y - render_data->fine_translate_value) / render_data->line_height;
 			int rel_y = (int)(y - render_data->fine_translate_value) % render_data->line_height;
@@ -149,7 +149,7 @@ right_click_cb (HexText *self, int n_press, double x, double y, GtkGestureClick 
 		y -= TOP_LINE_MARGIN;
 
 	{
-		GtkAdjustment *vadj = hex_view_get_vadjustment (HEX_VIEW(self));
+		GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
 		int num_lines = hex_view_get_n_vis_lines (HEX_VIEW(self));
 		int click_line = (int)y / render_data->line_height;
 		int rel_y = (int)y % render_data->line_height;
@@ -213,7 +213,7 @@ scroll_to_cursor__timeout_func (HexText *self)
 {
 	HexTextPrivate *priv = hex_text_get_instance_private (self);
 	HexTextRenderData *render_data = hex_text_get_render_data (self);
-	GtkAdjustment *vadj = hex_view_get_vadjustment (HEX_VIEW(self));
+	GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
 	HexSelection *selection = hex_view_get_selection (HEX_VIEW(self));
 	const gint64 cursor_pos = hex_selection_get_cursor_pos (selection);
 	int cpl = hex_view_get_cpl (HEX_VIEW(self));
@@ -296,7 +296,7 @@ static gboolean
 scroll_to_cursor__timeout_func (HexText *self)
 {
 	HexTextPrivate *priv = hex_text_get_instance_private (self);
-	GtkAdjustment *vadj = hex_view_get_vadjustment (HEX_VIEW(self));
+	GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
 	gint64 cursor_pos = hex_view_get_cursor_pos (HEX_VIEW(self));
 	int cpl = hex_view_get_cpl (HEX_VIEW(self));
 	int cursor_line;
@@ -351,7 +351,7 @@ scroll_to_cursor (HexText *self)
 {
 	int cpl = hex_view_get_cpl (HEX_VIEW(self));
 	gint64 cursor_pos = hex_view_get_cursor_pos (HEX_VIEW(self));
-	GtkAdjustment *vadj = hex_view_get_vadjustment (HEX_VIEW(self));
+	GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
 	int old_adj_value, new_adj_value;
 
 	if (cpl == 0)
@@ -550,7 +550,7 @@ static void
 adj_setup_signals_cb (HexView *view, GParamSpec *pspec, gpointer user_data)
 {
 	HexText *self = HEX_TEXT(view);
-	GtkAdjustment *vadj = hex_view_get_vadjustment (view);
+	GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
 
 	if (!vadj)
 		return;
