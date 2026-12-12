@@ -5,6 +5,23 @@
 #include "hex-highlight-private.h"
 #include "hex-private-common.h"
 
+/**
+ * HexText:
+ *
+ * `HexText` is a derivable class representing a widget that can provide some
+ * form of textual representation of a [type@Hex.Document].
+ *
+ * As it is an intermediate class, it cannot be instantiated on its own.
+ *
+ * Unless you are implementing a custom widget, you will mostly just be using
+ * some methods provided by `HexText` and do not need to know about the
+ * internal workings of this class.
+ *
+ * If you are implementing a custom widget providing for an editable textual
+ * representation of a document, see [type@Hex.TextEditable], which is a
+ * descendant of this class.
+ */
+
 #define OFFSCREEN_LINE_MARGIN	1
 #define TOP_LINE_MARGIN			6
 #define FALLBACK_BLINK_RATE		1200	/* in ms - this happens to be the GTK default */
@@ -31,9 +48,8 @@ released_cb (HexText *self, int n_press, double x, double y, GtkGestureClick *UN
 {
 	HexTextPrivate *priv = hex_text_get_instance_private (self);
 	HexTextRenderData *render_data = hex_text_get_render_data (self);
-	HexTextClass *klass = HEX_TEXT_GET_CLASS (self);
 
-	if (! klass->released)
+	if (! HEX_TEXT_GET_CLASS (self)->released)
 	{
 		g_debug ("%s: No 'released' vfunc set for HexText subclass %s",
 				__func__, G_OBJECT_TYPE_NAME (self));
@@ -50,7 +66,7 @@ released_cb (HexText *self, int n_press, double x, double y, GtkGestureClick *UN
 		int rel_y = (int)y % render_data->line_height;
 		PangoLayout *layout = g_hash_table_lookup (priv->layouts, GINT_TO_POINTER (click_line));
 
-		klass->released (self, layout, click_line, x, rel_y);
+		hex_text_released (self, layout, click_line, x, rel_y);
 	}
 }
 
@@ -59,12 +75,11 @@ single_left_click_cb (HexText *self, int n_press, double x, double y, GtkGesture
 {
 	HexTextPrivate *priv = hex_text_get_instance_private (self);
 	HexTextRenderData *render_data = hex_text_get_render_data (self);
-	HexTextClass *klass = HEX_TEXT_GET_CLASS (self);
 	GdkEventSequence *sequence;
 	GdkEvent *event;
 	GdkModifierType state;
 
-	if (! klass->pressed)
+	if (! HEX_TEXT_GET_CLASS (self)->pressed)
 	{
 		g_debug ("%s: No 'pressed' vfunc set for HexText subclass %s",
 				__func__, G_OBJECT_TYPE_NAME (self));
@@ -85,7 +100,7 @@ single_left_click_cb (HexText *self, int n_press, double x, double y, GtkGesture
 		int rel_y = (int)(y - render_data->fine_translate_value) % render_data->line_height;
 		PangoLayout *layout = g_hash_table_lookup (priv->layouts, GINT_TO_POINTER (click_line));
 
-		klass->pressed (self, state, layout, click_line, x, rel_y);
+		hex_text_pressed (self, state, layout, click_line, x, rel_y);
 	}
 }
 
@@ -94,10 +109,9 @@ drag_cb (HexText *self, double offset_x, double offset_y, GtkGestureDrag *gestur
 {
 	HexTextPrivate *priv = hex_text_get_instance_private (self);
 	HexTextRenderData *render_data = hex_text_get_render_data (self);
-	HexTextClass *klass = HEX_TEXT_GET_CLASS (self);
 	double x = 0, y = 0;
 
-	if (! klass->dragged)
+	if (! HEX_TEXT_GET_CLASS (self)->dragged)
 	{
 		g_debug ("%s: No 'dragged' vfunc set for HexText subclass %s",
 				__func__, G_OBJECT_TYPE_NAME (self));
@@ -126,7 +140,7 @@ drag_cb (HexText *self, double offset_x, double offset_y, GtkGestureDrag *gestur
 			int rel_y = (int)(y - render_data->fine_translate_value) % render_data->line_height;
 			PangoLayout *layout = g_hash_table_lookup (priv->layouts, GINT_TO_POINTER (drag_line));
 
-			klass->dragged (self, layout, drag_line, x, rel_y, scroll);
+			hex_text_dragged (self, layout, drag_line, x, rel_y, scroll);
 		}
 	}
 }
@@ -136,9 +150,8 @@ right_click_cb (HexText *self, int n_press, double x, double y, GtkGestureClick 
 {
 	HexTextPrivate *priv = hex_text_get_instance_private (self);
 	HexTextRenderData *render_data = hex_text_get_render_data (self);
-	HexTextClass *klass = HEX_TEXT_GET_CLASS (self);
 
-	if (! klass->right_click)
+	if (! HEX_TEXT_GET_CLASS(self)->right_click)
 	{
 		g_debug ("%s: No 'right_click' vfunc set for HexText subclass %s",
 				__func__, G_OBJECT_TYPE_NAME (self));
@@ -155,7 +168,7 @@ right_click_cb (HexText *self, int n_press, double x, double y, GtkGestureClick 
 		int rel_y = (int)y % render_data->line_height;
 		PangoLayout *layout = g_hash_table_lookup (priv->layouts, GINT_TO_POINTER (click_line));
 
-		klass->right_click (self, layout, click_line, x, rel_y, x, y);
+		hex_text_right_click (self, layout, click_line, x, rel_y, x, y);
 	}
 }
 
@@ -431,6 +444,13 @@ selection_notify_cb (HexView *view, GParamSpec *pspec, gpointer user_data)
 
 /* Not a formal property as getting formal notify:: signals is not necessary */
 
+/**
+ * hex_text_set_cursor_visible:
+ * @visible: `TRUE` if the cursor should be visible; `FALSE` otherwise
+ *
+ * Sets whether the cursor is visible. This is done by way of an internal
+ * flag; there is no ":cursor-visible" property.
+ */
 void
 hex_text_set_cursor_visible (HexText *self, gboolean visible)
 {
@@ -439,6 +459,18 @@ hex_text_set_cursor_visible (HexText *self, gboolean visible)
 	priv->cursor_visible = visible;
 }
 
+/**
+ * hex_text_get_cursor_visible:
+ *
+ * Retrieves the value of the flag indicating whether the cursor should
+ * be visible.
+ *
+ * This may not tell you whether the cursor currently *is* visible. To do
+ * that, pass [Hex.Selection:cursor-pos] to [id@hex_text_offset_is_visible].
+ *
+ * Returns: `TRUE` if the flag for the cursor to be visible is set; `FALSE`
+ *   otherwise.
+ */
 gboolean
 hex_text_get_cursor_visible (HexText *self)
 {
@@ -456,7 +488,7 @@ hex_text_size_allocate (GtkWidget *widget, int width, int height, int baseline)
 }
 
 static void
-hex_text_render_line (HexText *self, GtkSnapshot *snapshot, int line_num, PangoLayout *layout)
+hex_text_real_render_line (HexText *self, GtkSnapshot *snapshot, int line_num, PangoLayout *layout)
 {
 	HexTextPrivate *priv = hex_text_get_instance_private (self);
 	GdkRGBA font_color;
@@ -474,15 +506,21 @@ hex_text_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 	HexText *self = HEX_TEXT(widget);
 	HexTextPrivate *priv = hex_text_get_instance_private (self);
 	HexTextRenderData *render_data = hex_text_get_render_data (self);
-	HexTextClass *klass = HEX_TEXT_GET_CLASS (self);
 	HexDocument *document = hex_view_get_document (HEX_VIEW(self));
 	HexBuffer *buf = hex_document_get_buffer (document);
 	gint64 payload = hex_buffer_get_payload_size (buf);
 	int cpl = hex_view_get_cpl (HEX_VIEW(self));
 
-	if (! klass->format_line)
+	if (! HEX_TEXT_GET_CLASS(self)->format_line)
 	{
 		g_debug ("%s: The HexText subclass %s has no format_line method defined",
+				__func__, G_OBJECT_TYPE_NAME (self));
+		return;
+	}
+
+	if (! HEX_TEXT_GET_CLASS(self)->render_line)
+	{
+		g_debug ("%s: The HexText subclass %s has no render_line method defined",
 				__func__, G_OBJECT_TYPE_NAME (self));
 		return;
 	}
@@ -514,7 +552,7 @@ hex_text_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 				continue;
 		}
 
-		formatted_line = klass->format_line (self, i, line_start_offset, line_len);
+		formatted_line = hex_text_format_line (self, i, line_start_offset, line_len);
 
 		if ((layout = g_hash_table_lookup (priv->layouts, GINT_TO_POINTER (i))) == NULL)
 		{
@@ -539,7 +577,7 @@ hex_text_snapshot (GtkWidget *widget, GtkSnapshot *snapshot)
 			gtk_snapshot_translate (snapshot, &top_margin);
 		}
 
-		klass->render_line (self, snapshot, i, layout);
+		hex_text_render_line (self, snapshot, i, layout);
 		gtk_snapshot_restore (snapshot);
 	}
 
@@ -601,7 +639,7 @@ hex_text_class_init (HexTextClass *klass)
 	klass->released = NULL;		/* pure virtual function */
 	klass->dragged = NULL;		/* pure virtual function */
 	klass->right_click = NULL;	/* pure virtual function */
-	klass->render_line = hex_text_render_line;
+	klass->render_line = hex_text_real_render_line;
 }
 
 static void
@@ -653,6 +691,7 @@ hex_text_init (HexText *self)
 	}
 }
 
+/* private */
 /* transfer none */
 HexTextRenderData *
 hex_text_get_render_data (HexText *self)
@@ -664,6 +703,17 @@ hex_text_get_render_data (HexText *self)
 	return priv->render_data_;
 }
 
+/**
+ * hex_text_offset_is_visible:
+ * @offset: the offset to check
+ * @line_num: (out) (optional): return location for the line number where
+ *   @offset was found, or `NULL`
+ *
+ * Calculates whether @offset is currently visible in the view.
+ *
+ * Returns: `TRUE` if @offset is visible at @line_num; `FALSE` otherwise, and
+ *   @line_num will not be set.
+ */
 gboolean
 hex_text_offset_is_visible (HexText *self, gint64 offset, int *line_num)
 {
@@ -700,6 +750,29 @@ hex_text_offset_is_visible (HexText *self, gint64 offset, int *line_num)
 	return FALSE;
 }
 
+/**
+ * hex_text_highlight_is_visible:
+ * @highlight: the highlight to check
+ * @disp_line_num: the display line number
+ * @disp_line_offset_start: (out) (optional): return location for the start
+ *   offset within the line where the highlight is visible, or `NULL`
+ * @disp_line_offset_end: (out) (optional): return location for the end offset
+ *   within the line where the highlight is visible, or `NULL`
+ *
+ * Calculates whether @highlight is currently visible at @disp_line_num within
+ * the view, and if so, where.
+ *
+ * @disp_line_num is the *relative* line number within the current display. In
+ * other words, 0 will be the top line of the display, regardless which
+ * section of the document is being displayed in the view.
+ *
+ * Unless you are implementing a custom widget with customized highlight
+ * rendering, you will almost certainly never need to call this function.
+ *
+ * Returns: `TRUE` if the highlight is visible, starting at
+ *   @disp_line_offset_start and ending at @disp_line_offset_end; `FALSE`
+ *   otherwise.
+ */
 gboolean
 hex_text_highlight_is_visible (HexText *self, HexHighlight *highlight, int disp_line_num, int *disp_line_offset_start, int *disp_line_offset_end)
 {
@@ -744,4 +817,156 @@ hex_text_highlight_is_visible (HexText *self, HexHighlight *highlight, int disp_
 	}
 
 	return TRUE;
+}
+
+/* Vfunc wrapper functions */
+
+/**
+ * hex_text_format_line:
+ * @disp_line_num: the relative display line number
+ *   (ie, top visible line is 0)
+ * @line_start_offset: start offset of the line
+ * @line_len: length of the line in bytes
+ *
+ * Virtual function. Implementations will produce a string, formatting how
+ * that line should be displayed.
+ *
+ * Returns: (transfer full): a new string with the desired format of the line.
+ */
+char *
+hex_text_format_line (HexText *self, int disp_line_num, gint64 line_start_offset, size_t line_len)
+{
+	HexTextClass *klass;
+	g_return_val_if_fail (HEX_IS_TEXT (self), NULL);
+
+	klass = HEX_TEXT_GET_CLASS (self);
+
+	if (klass->format_line)
+		return klass->format_line (self, disp_line_num, line_start_offset, line_len);
+
+	return NULL;
+}
+
+/**
+ * hex_text_render_line:
+ * @snapshot: a valid `GtkSnapshot`
+ * @disp_line_num: the relative display line number
+ *   (ie, top visible line is 0)
+ * @layout: a valid `PangoLayout`
+ *
+ * Virtual function. Implementations will produce a fully-rendered line for
+ * the display, including any visuals such as highlights.
+ */
+void
+hex_text_render_line (HexText *self, GtkSnapshot *snapshot, int disp_line_num, PangoLayout *layout)
+{
+	HexTextClass *klass;
+	g_return_if_fail (HEX_IS_TEXT (self));
+	g_return_if_fail (GTK_IS_SNAPSHOT (snapshot));
+	g_return_if_fail (PANGO_IS_LAYOUT (layout));
+
+	klass = HEX_TEXT_GET_CLASS (self);
+
+	if (klass->render_line)
+		klass->render_line (self, snapshot, disp_line_num, layout);
+}
+
+/**
+ * hex_text_pressed:
+ * @state: the modifier state
+ * @layout: the `PangoLayout` of the line that was pressed, or `NULL` if there
+ *   is none for this line
+ * @click_line: which relative display line was pressed on the view
+ * @rel_x: X coordinate of the press, relative to the line
+ * @rel_y: Y coordinate of the press, relative to the line
+ *
+ * Virtual function. Implementations will react to a single mouse press or
+ * standard single touch-input press.
+ */
+void
+hex_text_pressed (HexText *self, GdkModifierType state, PangoLayout *layout, int click_line, int rel_x, int rel_y)
+{
+	HexTextClass *klass;
+	g_return_if_fail (HEX_IS_TEXT (self));
+	g_return_if_fail (layout == NULL || PANGO_IS_LAYOUT (layout));
+
+	klass = HEX_TEXT_GET_CLASS (self);
+
+	if (klass->pressed)
+		klass->pressed (self, state, layout, click_line, rel_x, rel_y);
+}
+
+/**
+ * hex_text_released:
+ * @layout: (nullable): the `PangoLayout` of the line that was pressed, or
+ *   `NULL` if there is none for this line
+ * @click_line: which relative display line was pressed on the view
+ * @rel_x: X coordinate of the press, relative to the line
+ * @rel_y: Y coordinate of the press, relative to the line
+ *
+ * Virtual function. Implementations will react to a mouse release or
+ * standard touch-input release.
+ */
+void
+hex_text_released (HexText *self, PangoLayout *layout, int click_line, int rel_x, int rel_y)
+{
+	HexTextClass *klass;
+	g_return_if_fail (HEX_IS_TEXT (self));
+	g_return_if_fail (layout == NULL || PANGO_IS_LAYOUT (layout));
+
+	klass = HEX_TEXT_GET_CLASS (self);
+
+	if (klass->released)
+		klass->released (self, layout, click_line, rel_x, rel_y);
+}
+
+/**
+ * hex_text_dragged:
+ * @layout: (nullable): the `PangoLayout` of the line that was pressed, or
+ *   `NULL` if there is none for this line
+ * @click_line: which relative display line was pressed on the view
+ * @rel_x: X coordinate of the press, relative to the line
+ * @rel_y: Y coordinate of the press, relative to the line
+ * @scroll: the scroll type
+ *
+ * Virtual function. Implementations will react to a mouse drag or
+ * standard touch-input swipe.
+ */
+void
+hex_text_dragged (HexText *self, PangoLayout *layout, int click_line, int rel_x, int rel_y, GtkScrollType scroll)
+{
+	HexTextClass *klass;
+	g_return_if_fail (HEX_IS_TEXT (self));
+	g_return_if_fail (layout == NULL || PANGO_IS_LAYOUT (layout));
+
+	klass = HEX_TEXT_GET_CLASS (self);
+
+	if (klass->dragged)
+		klass->dragged (self, layout, click_line, rel_x, rel_y, scroll);
+}
+
+/**
+ * hex_text_right_click:
+ * @layout: (nullable): the `PangoLayout` of the line that was pressed, or
+ *   `NULL` if there is none for this line
+ * @click_line: which relative display line was pressed on the view
+ * @rel_x: X coordinate of the press, relative to the line
+ * @rel_y: Y coordinate of the press, relative to the line
+ * @abs_x: X coordinate of the press, absolute to the whole view
+ * @abs_y: Y coordinate of the press, absolute to the whole view
+ *
+ * Virtual function. Implementations will react to a mouse right-click or
+ * the equivalent on a standard touch-input.
+ */
+void
+hex_text_right_click (HexText *self, PangoLayout *layout, int click_line, int rel_x, int rel_y, int abs_x, int abs_y)
+{
+	HexTextClass *klass;
+	g_return_if_fail (HEX_IS_TEXT (self));
+	g_return_if_fail (layout == NULL || PANGO_IS_LAYOUT (layout));
+
+	klass = HEX_TEXT_GET_CLASS (self);
+
+	if (klass->right_click)
+		klass->right_click (self, layout, click_line, rel_x, rel_y, abs_x, abs_y);
 }
