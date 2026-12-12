@@ -48,14 +48,6 @@ enum
 
 static GParamSpec *properties[N_PROPERTIES];
 
-enum
-{
-	SIG_FOUND_HIGHLIGHT,
-	N_SIGNALS
-};
-
-static guint signals[N_SIGNALS];
-
 typedef struct
 {
 	HexDocument *document;
@@ -547,7 +539,7 @@ hex_view_set_marks (HexView *self, HexMarkList *marks)
 
 	g_return_if_fail (HEX_IS_VIEW (self));
 	g_return_if_fail (HEX_IS_MARK_LIST (marks));
-	
+
 	priv = hex_view_get_instance_private (self);
 
 	if (g_set_object (&priv->marks, marks))
@@ -1319,17 +1311,6 @@ hex_view_class_init (HexViewClass *klass)
 	properties[PROP_HSCROLL_POLICY] = g_param_spec_override ("hscroll-policy", g_object_interface_find_property (scrollable_iface, "hscroll-policy"));
 
 	g_object_class_install_properties (object_class, N_PROPERTIES, properties);
-
-	signals[SIG_FOUND_HIGHLIGHT] = g_signal_new_class_handler ("found-highlight",
-			G_TYPE_FROM_CLASS (klass),
-			G_SIGNAL_RUN_LAST,
-			NULL,
-			NULL, NULL, NULL,
-			G_TYPE_NONE,
-			2,
-			HEX_TYPE_HIGHLIGHT,
-			G_TYPE_UINT
-			);
 }
 
 static void
@@ -1474,8 +1455,6 @@ hex_view_find_next_highlight_sync (HexView *self, HexHighlightList *highlights, 
 
 		if (hl->start_offset > cursor_pos)
 		{
-			g_signal_emit (self, signals[SIG_FOUND_HIGHLIGHT], 0, hl, i);
-
 			if (index)
 				*index = i;
 
@@ -1520,8 +1499,6 @@ hex_view_find_prev_highlight_sync (HexView *self, HexHighlightList *highlights, 
 
 		if (hl->start_offset < cursor_pos)
 		{
-			g_signal_emit (self, signals[SIG_FOUND_HIGHLIGHT], 0, hl, i);
-
 			if (index)
 				*index = i;
 
