@@ -56,15 +56,6 @@ typedef enum
 	HEX_CHANGE_BYTE
 } HexChangeType;
 
-/**
- * HexChangeData:
- *
- * An object containing metadata about a change made
- * to a [class@Hex.Document].
- *
- * The data is modified internally as the `HexDocument`
- * changes, but when accessed it is read-only.
- */
 #define HEX_TYPE_CHANGE_DATA (hex_change_data_get_type ())
 G_DECLARE_FINAL_TYPE (HexChangeData, hex_change_data, HEX, CHANGE_DATA, GObject)
 

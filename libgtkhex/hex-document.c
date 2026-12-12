@@ -92,6 +92,18 @@ static GParamSpec *properties[N_PROPERTIES];
 
 /* <HexChangeData> */
 
+/**
+ * HexChangeData:
+ *
+ * An object containing metadata about a change made
+ * to a [class@Hex.Document].
+ *
+ * The typical time you will see `HexChangeData` is when creating a handler for
+ * the [signal@Hex.Document::document-changed] signal.
+ *
+ * Unless you are creating a customized widget, there is generally no reason to
+ * create your own instance of `HexChangeData`.
+ */
 enum
 {
 	CD_PROP_0,
