@@ -2,6 +2,18 @@
 
 #include "hex-highlight-private.h"
 
+/**
+ * HexHighlight:
+ *
+ * `HexHighlight` is a simple object representing a highlight. It simply stores
+ * the start offset and end offset of the highlight by way of GObject
+ * properties, and thus provides for property notification signals to be
+ * emitted when these properties change.
+ *
+ * `HexHighlight` is also a building block of several other objects including
+ * [type@Hex.AutoHighlight], [type@Hex.Selection] and [type@Hex.Mark].
+ */
+
 enum
 {
 	CHANGED,
@@ -22,6 +34,14 @@ static GParamSpec *properties[N_PROPERTIES];
 
 G_DEFINE_FINAL_TYPE (HexHighlight, hex_highlight, G_TYPE_OBJECT)
 
+/**
+ * hex_highlight_update:
+ * @start_offset: the start offset to set the highlight to
+ * @end_offset: the end offset to set the highlight to
+ *
+ * Convenience method to update the highlight by setting the start and end
+ * offsets simultaneously.
+ */
 void
 hex_highlight_update (HexHighlight *self, gint64 start_offset, gint64 end_offset)
 {
@@ -43,6 +63,12 @@ hex_highlight_update (HexHighlight *self, gint64 start_offset, gint64 end_offset
 	g_signal_emit (self, signals[CHANGED], 0);
 }
 
+/**
+ * hex_highlight_clear:
+ *
+ * Convenience method to clear a highlight by setting the start and end offsets
+ * to 0, simultaneously.
+ */
 void
 hex_highlight_clear (HexHighlight *self)
 {
@@ -56,6 +82,12 @@ hex_highlight_clear (HexHighlight *self)
 	g_signal_emit (self, signals[CHANGED], 0);
 }
 
+/**
+ * hex_highlight_set_start_offset:
+ * @start_offset: the start offset
+ *
+ * Sets the start offset of the highlight.
+ */
 void
 hex_highlight_set_start_offset (HexHighlight *self, gint64 start_offset)
 {
@@ -74,6 +106,13 @@ hex_highlight_set_start_offset (HexHighlight *self, gint64 start_offset)
 	g_signal_emit (self, signals[CHANGED], 0);
 }
 
+/**
+ * hex_highlight_get_start_offset:
+ *
+ * Gets the start offset of the highlight.
+ *
+ * Returns: the start offset.
+ */
 gint64
 hex_highlight_get_start_offset (HexHighlight *self)
 {
@@ -82,6 +121,12 @@ hex_highlight_get_start_offset (HexHighlight *self)
 	return self->start_offset;
 }
 
+/**
+ * hex_highlight_set_end_offset:
+ * @end_offset: the end offset
+ *
+ * Sets the end offset of the highlight.
+ */
 void
 hex_highlight_set_end_offset (HexHighlight *self, gint64 end_offset)
 {
@@ -100,6 +145,11 @@ hex_highlight_set_end_offset (HexHighlight *self, gint64 end_offset)
 	g_signal_emit (self, signals[CHANGED], 0);
 }
 
+/**
+ * hex_highlight_get_end_offset:
+ *
+ * Gets the end offset of the highlight.
+ */
 gint64
 hex_highlight_get_end_offset (HexHighlight *self)
 {
@@ -190,16 +240,31 @@ hex_highlight_class_init (HexHighlightClass *klass)
 	object_class->set_property = hex_highlight_set_property;
 	object_class->get_property = hex_highlight_get_property;
 
+	/**
+	 * HexHighlight:start-offset:
+	 *
+	 * The start offset of the highlight.
+	 */
 	properties[PROP_START_OFFSET] = g_param_spec_int64 ("start-offset", NULL, NULL,
 			0, INT64_MAX, 0,
 			default_flags | G_PARAM_READWRITE);
 
+	/**
+	 * HexHighlight:end-offset:
+	 *
+	 * The end offset of the highlight.
+	 */
 	properties[PROP_END_OFFSET] = g_param_spec_int64 ("end-offset", NULL, NULL,
 			0, INT64_MAX, 0,
 			default_flags | G_PARAM_READWRITE);
 
 	g_object_class_install_properties (object_class, N_PROPERTIES, properties);
 
+	/**
+	 * HexHighlight::changed:
+	 *
+	 * Emitted when there is a change to the start offset, end offset, or both.
+	 */
 	signals[CHANGED] = g_signal_new ("changed",
 			G_TYPE_FROM_CLASS (klass),
 			G_SIGNAL_RUN_LAST,
@@ -209,12 +274,24 @@ hex_highlight_class_init (HexHighlightClass *klass)
 			0);
 }
 
+/**
+ * hex_highlight_new:
+ *
+ * Creates a new zeroed-out `HexHighlight`.
+ *
+ * Returns: (transfer full): a new `HexHighlight`.
+ */
 HexHighlight *
 hex_highlight_new (void)
 {
 	return g_object_new (HEX_TYPE_HIGHLIGHT, NULL);
 }
 
+/**
+ * hex_highlight_get_n_selected:
+ *
+ * Calculates the number of bytes selected within the highlight.
+ */
 gsize
 hex_highlight_get_n_selected (HexHighlight *self)
 {
@@ -232,6 +309,23 @@ _hex_highlight_compare_func (gconstpointer a, gconstpointer b, gpointer user_dat
 	return hl_a->start_offset - hl_b->start_offset;
 }
 
+/**
+ * hex_highlight_equal:
+ * @a: the first highlight to compare
+ * @b: the second highlight to compare
+ *
+ * A [type@GLib.EqualFunc] to determine the equality by value of two separate
+ * highlights.
+ *
+ * It is primarily intended for hash tables, but it can be used for other
+ * purposes as well.
+ *
+ * The @a and @b arguments are of type `gconstpointer` only to meet the
+ * prototype of `GEqualFunc`. Both arguments are actually required to be of
+ * type `HexHighlight`.
+ *
+ * Returns: `TRUE` if the highlights are equal by value; `FALSE` otherwise.
+ */
 gboolean
 hex_highlight_equal (gconstpointer a, gconstpointer b)
 {
@@ -244,6 +338,12 @@ hex_highlight_equal (gconstpointer a, gconstpointer b)
 	return hl_a->start_offset == hl_b->start_offset && hl_a->end_offset == hl_b->end_offset;
 }
 
+/**
+ * hex_highlight_hash:
+ *
+ * A [type@GLib.HashFunc] for `HexHighlight` for use with
+ * [type@GLib.HashTable].
+ */
 guint
 hex_highlight_hash (gconstpointer ptr)
 {
