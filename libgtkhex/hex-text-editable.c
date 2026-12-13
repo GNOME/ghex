@@ -5,6 +5,17 @@
 #include "hex-text-common-private.h"
 #include "util.h"
 
+/**
+ * HexTextEditable:
+ *
+ * `HexTextEditable` is an intermediate derivable class representing a widget
+ * that can edit a [type@Hex.Document].
+ *
+ * Unless you are implementing a custom widget, you will mostly just be using
+ * some methods provided by `HexTextEditable` and do not need to know about the
+ * internal workings of this class.
+ */
+
 #define SCROLL_TIMEOUT 100
 
 enum
@@ -36,6 +47,11 @@ typedef struct
 } HexTextEditablePrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (HexTextEditable, hex_text_editable, HEX_TYPE_TEXT)
+
+static void hex_text_editable_set_can_undo (HexTextEditable *self, gboolean can_undo);
+static void hex_text_editable_set_can_redo (HexTextEditable *self, gboolean can_redo);
+static gboolean hex_text_editable_get_can_undo (HexTextEditable *self);
+static gboolean hex_text_editable_get_can_redo (HexTextEditable *self);
 
 static gboolean
 delete_selection_in_doc (HexTextEditable *self)
@@ -255,34 +271,106 @@ hex_text_editable_real_move_cursor (HexTextEditable *self, GtkMovementStep step,
 	hex_text_common_finish_move_cursor (self, new_cursor_pos, extend_selection);
 }
 
+/**
+ * hex_text_editable_move_cursor:
+ * @step: the movement step type
+ * @count: the number of @step's to move the cursor
+ * @extend_selection: whether the selection should be extended
+ *
+ * Virtual function. Move the cursor with the granularity specified in @step,
+ * by the number of steps indicated by @count, and extend the selection as
+ * opposed to clearing it if @extend_selection is `TRUE`.
+ *
+ * If you are utilizing pre-existing descendants of this class including
+ * [type@Hex.TextHex] and [type@Hex.TextAscii], you can simply call this
+ * function when required without knowing anything about the underlying
+ * implementation.
+ *
+ * However, if creating a customized subclass of `HexTextEditable`, the
+ * following information may prove useful to understanding this virtual
+ * function.
+ *
+ * ### Implementation details
+ *
+ * The default implementation of this virtual function handles the following
+ * cursor moves: up, down, page-up, page-down, home and end.
+ *
+ * Note that it does not handle left and right or word-based cursor movements,
+ * because these will vary depending on the display; eg, think about the plain
+ * example of a byte being represented by a single visual character in an ASCII
+ * display, but as two visible characters for a hex display.
+ *
+ * Thus the logical way to create an implementation of this virtual function
+ * for a subclass would be to handle single character and word-based
+ * movements as desired, and when other movements are detected, to simply run
+ * the default `HexTextEditable` implementation.
+ */
 void
 hex_text_editable_move_cursor (HexTextEditable *self, GtkMovementStep step, int count, gboolean extend_selection)
 {
-	HexTextEditableClass *klass = HEX_TEXT_EDITABLE_GET_CLASS (self);
+	HexTextEditableClass *klass;
 
+	g_return_if_fail (HEX_IS_TEXT_EDITABLE (self));
+
+	klass = HEX_TEXT_EDITABLE_GET_CLASS (self);
 	g_return_if_fail (klass->move_cursor != NULL);
 
 	klass->move_cursor (self, step, count, extend_selection);
 }
 
+/**
+ * hex_text_editable_render_highlights_for_line:
+ * @snapshot: a valid `GtkSnapshot`
+ * @disp_line_num: line number relative to display
+ * @layout: (nullable): a `PangoLayout`, or `NULL` if there is none for this
+ *   line
+ *
+ * Virtual function. Renders highlights for a particular line number.
+ *
+ * Unless you are implementing a customized `HexDocument` editing widget, you
+ * will almost certainly never need to call this function.
+ */
 void
-hex_text_editable_render_highlights_for_line (HexTextEditable *self, GtkSnapshot *snapshot, int line_num, PangoLayout *layout)
+hex_text_editable_render_highlights_for_line (HexTextEditable *self, GtkSnapshot *snapshot, int disp_line_num, PangoLayout *layout)
 {
-	HexTextEditableClass *klass = HEX_TEXT_EDITABLE_GET_CLASS (self);
+	HexTextEditableClass *klass;
 
-	g_return_if_fail (klass->render_highlights_for_line != NULL);
+	g_return_if_fail (HEX_IS_TEXT_EDITABLE (self));
+	g_return_if_fail (GTK_IS_SNAPSHOT (snapshot));
+	g_return_if_fail (layout == NULL || PANGO_IS_LAYOUT (layout));
 
-	klass->render_highlights_for_line (self, snapshot, line_num, layout);
+	klass = HEX_TEXT_EDITABLE_GET_CLASS (self);
+
+	if (klass->render_highlights_for_line)
+		klass->render_highlights_for_line (self, snapshot, disp_line_num, layout);
 }
 
+/**
+ * hex_text_editable_render_cursor:
+ * @snapshot: a valid `GtkSnapshot`
+ * @disp_line_num: line number relative to display
+ * @layout: (nullable): a `PangoLayout` or `NULL` if there is none for this
+ *   line
+ *
+ * Virtual function. If it is appropriate to render a cursor for
+ * @disp_line_num, implementations will do so.
+ *
+ * Unless you are implementing a customized `HexDocument` editing widget, you
+ * will almost certainly never need to call this function.
+ */
 void
-hex_text_editable_render_cursor (HexTextEditable *self, GtkSnapshot *snapshot, int line_num, PangoLayout *layout)
+hex_text_editable_render_cursor (HexTextEditable *self, GtkSnapshot *snapshot, int disp_line_num, PangoLayout *layout)
 {
-	HexTextEditableClass *klass = HEX_TEXT_EDITABLE_GET_CLASS (self);
+	HexTextEditableClass *klass;
 
-	g_return_if_fail (klass->render_cursor != NULL);
+	g_return_if_fail (HEX_IS_TEXT_EDITABLE (self));
+	g_return_if_fail (GTK_IS_SNAPSHOT (snapshot));
+	g_return_if_fail (layout == NULL || PANGO_IS_LAYOUT (layout));
 
-	klass->render_cursor (self, snapshot, line_num, layout);
+	klass = HEX_TEXT_EDITABLE_GET_CLASS (self);
+
+	if (klass->render_cursor)
+		klass->render_cursor (self, snapshot, disp_line_num, layout);
 }
 
 static gboolean
@@ -371,15 +459,15 @@ hex_text_editable_right_click (HexText *ht, PangoLayout *layout, int click_line,
 }
 
 static void
-hex_text_editable_render_line (HexText *ht, GtkSnapshot *snapshot, int line_num, PangoLayout *layout)
+hex_text_editable_render_line (HexText *ht, GtkSnapshot *snapshot, int disp_line_num, PangoLayout *layout)
 {
 	HexTextEditable *self = HEX_TEXT_EDITABLE(ht);
 
-	hex_text_editable_render_highlights_for_line (self, snapshot, line_num, layout);
+	hex_text_editable_render_highlights_for_line (self, snapshot, disp_line_num, layout);
 
-	HEX_TEXT_CLASS(hex_text_editable_parent_class)->render_line (ht, snapshot, line_num, layout);
+	HEX_TEXT_CLASS(hex_text_editable_parent_class)->render_line (ht, snapshot, disp_line_num, layout);
 
-	hex_text_editable_render_cursor (self, snapshot, line_num, layout);
+	hex_text_editable_render_cursor (self, snapshot, disp_line_num, layout);
 }
 
 static void
@@ -568,11 +656,27 @@ hex_text_editable_class_init (HexTextEditableClass *klass)
 	HEX_TEXT_CLASS(klass)->render_line = hex_text_editable_render_line;
 
 	klass->move_cursor = hex_text_editable_real_move_cursor;
+	klass->render_highlights_for_line = NULL;	/* pure virtual function */
+	klass->render_cursor = NULL;				/* pure virtual function */
 
+	/**
+	 * HexTextEditable:can-undo:
+	 *
+	 * Internal property, which is automatically bound to
+	 * [property@Hex.Document:can-undo]. Not to be used directly in application
+	 * code.
+	 */
 	properties[PROP_CAN_UNDO] = g_param_spec_boolean ("can-undo", NULL, NULL,
 			FALSE,
 			default_flags | G_PARAM_READWRITE);
 
+	/**
+	 * HexTextEditable:can-redo:
+	 *
+	 * Internal property, which is automatically bound to
+	 * [property@Hex.Document:can-redo]. Not to be used directly in application
+	 * code.
+	 */
 	properties[PROP_CAN_REDO] = g_param_spec_boolean ("can-redo", NULL, NULL,
 			FALSE,
 			default_flags | G_PARAM_READWRITE);
@@ -783,6 +887,11 @@ paste_helper (HexTextEditable *self, GdkClipboard *clipboard)
 	}
 }
 
+/**
+ * hex_text_editable_paste_from_clipboard:
+ *
+ * Perform a paste operation at the current cursor position.
+ */
 void
 hex_text_editable_paste_from_clipboard (HexTextEditable *self)
 {
@@ -796,6 +905,11 @@ hex_text_editable_paste_from_clipboard (HexTextEditable *self)
 	paste_helper (self, clipboard);
 }
 
+/**
+ * hex_text_editable_copy_to_clipboard:
+ *
+ * Perform a copy operation of the current primary selection of the view.
+ */
 void
 hex_text_editable_copy_to_clipboard (HexTextEditable *self)
 {
@@ -836,6 +950,16 @@ hex_text_editable_copy_to_clipboard (HexTextEditable *self)
 	gdk_clipboard_set_content (clipboard, provider_union);
 }
 
+/**
+ * hex_text_editable_cut_to_clipboard:
+ *
+ * Perform a cut operation of the current primary selection of the view.
+ *
+ * If [property@Hex.View:insert-mode] is `TRUE`, this will remove the currently
+ * selected bytes from the document. If it is `FALSE`, it will zero out the
+ * selection instead. See [id@hex_view_set_insert_mode] for the rationale for
+ * that.
+ */
 void
 hex_text_editable_cut_to_clipboard (HexTextEditable *self)
 {
@@ -849,7 +973,11 @@ hex_text_editable_cut_to_clipboard (HexTextEditable *self)
 		zero_selection_in_doc (self);
 }
 
-void
+/* The undo/redo properties are mostly just used to make property bindings with
+ * HexDocument easy, so there is no reason to make the getters/setters public.
+ */
+
+static void
 hex_text_editable_set_can_undo (HexTextEditable *self, gboolean can_undo)
 {
 	HexTextEditablePrivate *priv;
@@ -863,7 +991,7 @@ hex_text_editable_set_can_undo (HexTextEditable *self, gboolean can_undo)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_CAN_UNDO]);
 }
 
-gboolean
+static gboolean
 hex_text_editable_get_can_undo (HexTextEditable *self)
 {
 	HexTextEditablePrivate *priv;
@@ -875,7 +1003,7 @@ hex_text_editable_get_can_undo (HexTextEditable *self)
 	return priv->can_undo;
 }
 
-void
+static void
 hex_text_editable_set_can_redo (HexTextEditable *self, gboolean can_redo)
 {
 	HexTextEditablePrivate *priv;
@@ -889,7 +1017,7 @@ hex_text_editable_set_can_redo (HexTextEditable *self, gboolean can_redo)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_CAN_REDO]);
 }
 
-gboolean
+static gboolean
 hex_text_editable_get_can_redo (HexTextEditable *self)
 {
 	HexTextEditablePrivate *priv;

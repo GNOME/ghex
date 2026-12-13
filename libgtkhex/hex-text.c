@@ -852,7 +852,8 @@ hex_text_format_line (HexText *self, int disp_line_num, gint64 line_start_offset
  * @snapshot: a valid `GtkSnapshot`
  * @disp_line_num: the relative display line number
  *   (ie, top visible line is 0)
- * @layout: a valid `PangoLayout`
+ * @layout: (nullable): a `PangoLayout` or `NULL` if there is none for this
+ *   line
  *
  * Virtual function. Implementations will produce a fully-rendered line for
  * the display, including any visuals such as highlights.
