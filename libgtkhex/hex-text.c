@@ -60,8 +60,6 @@ released_cb (HexText *self, int n_press, double x, double y, GtkGestureClick *UN
 		y -= TOP_LINE_MARGIN;
 
 	{
-		GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
-		int num_lines = hex_view_get_n_vis_lines (HEX_VIEW(self));
 		int click_line = (int)y / render_data->line_height;
 		int rel_y = (int)y % render_data->line_height;
 		PangoLayout *layout = g_hash_table_lookup (priv->layouts, GINT_TO_POINTER (click_line));
@@ -94,8 +92,6 @@ single_left_click_cb (HexText *self, int n_press, double x, double y, GtkGesture
 		y -= TOP_LINE_MARGIN;
 
 	{
-		GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
-		int num_lines = hex_view_get_n_vis_lines (HEX_VIEW(self));
 		int click_line = (int)(y - render_data->fine_translate_value) / render_data->line_height;
 		int rel_y = (int)(y - render_data->fine_translate_value) % render_data->line_height;
 		PangoLayout *layout = g_hash_table_lookup (priv->layouts, GINT_TO_POINTER (click_line));
@@ -134,8 +130,6 @@ drag_cb (HexText *self, double offset_x, double offset_y, GtkGestureDrag *gestur
 			scroll = GTK_SCROLL_STEP_DOWN;
 
 		{
-			GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
-			int num_lines = hex_view_get_n_vis_lines (HEX_VIEW(self));
 			int drag_line = (int)(y - render_data->fine_translate_value) / render_data->line_height;
 			int rel_y = (int)(y - render_data->fine_translate_value) % render_data->line_height;
 			PangoLayout *layout = g_hash_table_lookup (priv->layouts, GINT_TO_POINTER (drag_line));
@@ -162,8 +156,6 @@ right_click_cb (HexText *self, int n_press, double x, double y, GtkGestureClick 
 		y -= TOP_LINE_MARGIN;
 
 	{
-		GtkAdjustment *vadj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
-		int num_lines = hex_view_get_n_vis_lines (HEX_VIEW(self));
 		int click_line = (int)y / render_data->line_height;
 		int rel_y = (int)y % render_data->line_height;
 		PangoLayout *layout = g_hash_table_lookup (priv->layouts, GINT_TO_POINTER (click_line));
