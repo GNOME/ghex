@@ -9,6 +9,13 @@
 
 #include "libgtkhex-enums.h"
 
+/**
+ * HexTextHex:
+ *
+ * `HexTextHex` is an editable hex display widget. Most frequently it is used
+ * side by side with [type@Hex.TextAscii] as a pane within [type@Hex.Widget].
+ */
+
 enum
 {
 	PROP_0,
