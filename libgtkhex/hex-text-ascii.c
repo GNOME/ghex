@@ -8,6 +8,13 @@
 
 #include "libgtkhex-enums.h"
 
+/**
+ * HexTextAscii:
+ *
+ * `HexTextAscii` is an editable ASCII display widget. Most frequently it is used
+ * side by side with [type@Hex.TextHex] as a pane within [type@Hex.Widget].
+ */
+
 #define is_ascii(c) (((c) >= 0x20) && ((c) < 0x7f))
 
 enum
@@ -594,6 +601,14 @@ hex_text_ascii_init (HexTextAscii *self)
 	}
 }
 
+/**
+ * hex_text_ascii_set_display_control_characters:
+ * @display_control_characters: whether ASCII control characters should be displayed
+ *
+ * Sets whether unicode ASCII control characters should be displayed instead of
+ * dots. This includes non-displayable characters such as newlines, null
+ * characters, etc.
+ */
 void
 hex_text_ascii_set_display_control_characters (HexTextAscii *self, gboolean display_control_characters)
 {
@@ -606,6 +621,14 @@ hex_text_ascii_set_display_control_characters (HexTextAscii *self, gboolean disp
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_DISPLAY_CONTROL_CHARACTERS]);
 }
 
+/**
+ * hex_text_ascii_get_display_control_characters:
+ *
+ * Gets whether unicode ASCII control characters should be displayed.
+ *
+ * Returns: `TRUE` if ASCII control characters should be displayed; `FALSE`
+ * otherwise.
+ */
 gboolean
 hex_text_ascii_get_display_control_characters (HexTextAscii *self)
 {
@@ -614,6 +637,12 @@ hex_text_ascii_get_display_control_characters (HexTextAscii *self)
 	return self->display_control_characters;
 }
 
+/**
+ * hex_text_ascii_set_encoding:
+ * @encoding: the encoding type
+ *
+ * Sets the type of encoding for the ASCII display.
+ */
 void
 hex_text_ascii_set_encoding (HexTextAscii *self, HexTextAsciiEncodingType encoding)
 {
@@ -626,6 +655,13 @@ hex_text_ascii_set_encoding (HexTextAscii *self, HexTextAsciiEncodingType encodi
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_ENCODING]);
 }
 
+/**
+ * hex_text_ascii_get_encoding:
+ *
+ * Gets the type of encoding for the ASCII display.
+ *
+ * Returns: the encoding type.
+ */
 HexTextAsciiEncodingType
 hex_text_ascii_get_encoding (HexTextAscii *self)
 {
