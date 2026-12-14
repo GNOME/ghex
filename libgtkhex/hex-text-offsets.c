@@ -211,3 +211,16 @@ hex_text_offsets_init (HexTextOffsets *self)
 {
 	self->offset_cpl = DEFAULT_MIN_OFFSET_CPL;
 }
+
+/**
+ * hex_text_offsets_new:
+ *
+ * Creates a new `HexTextOffsets` widget with a blank [type@Hex.Document].
+ *
+ * Returns: a new `HexTextOffsets`.
+ */
+GtkWidget *
+hex_text_offsets_new (void)
+{
+	return g_object_new (HEX_TYPE_TEXT_OFFSETS, NULL);
+}
