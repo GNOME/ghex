@@ -38,9 +38,7 @@ struct _HexTextHex
 
 G_DEFINE_FINAL_TYPE (HexTextHex, hex_text_hex, HEX_TYPE_TEXT_EDITABLE)
 
-static void hex_text_hex_set_group_type (HexTextHex *self, HexGroupType group_type);
 static void hex_text_hex_set_lower_nibble (HexTextHex *self, gboolean lower_nibble);
-static void hex_text_hex_set_fade_zeroes (HexTextHex *self, gboolean fade_zeroes);
 
 inline static void
 key_press_cb__set_nibble (HexTextHex *self, guchar val)
@@ -241,12 +239,42 @@ chain_up:
 	HEX_TEXT_CLASS(hex_text_hex_parent_class)->pressed (ht, state, layout, click_line, rel_x, rel_y);
 }
 
-static void
+/**
+ * hex_text_hex_set_group_type:
+ * @group_type: the group type
+ *
+ * Sets the group type of the hex display.
+ *
+ * This determines how often a space will be inserted between when displaying
+ * bytes.
+ */
+void
 hex_text_hex_set_group_type (HexTextHex *self, HexGroupType group_type)
 {
+	g_return_if_fail (HEX_IS_TEXT_HEX (self));
+
+	if (self->group_type == group_type)
+		return;
+
 	self->group_type = group_type;
+
 	gtk_widget_queue_resize (GTK_WIDGET(self));
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_GROUP_TYPE]);
+}
+
+/**
+ * hex_text_hex_get_group_type:
+ *
+ * Gets the group type of the hex display.
+ *
+ * Returns: the group type.
+ */
+HexGroupType
+hex_text_hex_get_group_type (HexTextHex *self)
+{
+	g_return_val_if_fail (HEX_IS_TEXT_HEX (self), HEX_GROUP_BYTE);
+
+	return self->group_type;
 }
 
 static void
@@ -257,7 +285,14 @@ hex_text_hex_set_lower_nibble (HexTextHex *self, gboolean lower_nibble)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_LOWER_NIBBLE]);
 }
 
-static void
+/**
+ * hex_text_hex_set_fade_zeroes:
+ * @fade_zeroes: whether `0x00` bytes should be faded
+ *
+ * Sets whether zero bytes (`0x00`) should be shown as a faded tint in the hex
+ * display.
+ */
+void
 hex_text_hex_set_fade_zeroes (HexTextHex *self, gboolean fade_zeroes)
 {
 	g_return_if_fail (HEX_IS_TEXT_HEX (self));
@@ -267,6 +302,22 @@ hex_text_hex_set_fade_zeroes (HexTextHex *self, gboolean fade_zeroes)
 	gtk_widget_queue_draw (GTK_WIDGET(self));
 
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_FADE_ZEROES]);
+}
+
+/**
+ * hex_text_hex_get_fade_zeroes:
+ *
+ * Gets whether zeroes (`0x00` bytes) should be shown as a faded in the hex
+ * display.
+ *
+ * Returns: `TRUE` if `0x00` bytes should be faded; `FALSE` otherwise.
+ */
+gboolean
+hex_text_hex_get_fade_zeroes (HexTextHex *self)
+{
+	g_return_val_if_fail (HEX_IS_TEXT_HEX (self), FALSE);
+
+	return self->fade_zeroes;
 }
 
 static void
@@ -308,7 +359,7 @@ hex_text_hex_get_property (GObject *object,
 	switch (property_id)
 	{
 		case PROP_GROUP_TYPE:
-			g_value_set_enum (value, self->group_type);
+			g_value_set_enum (value, hex_text_hex_get_group_type (self));
 			break;
 
 		case PROP_LOWER_NIBBLE:
@@ -316,7 +367,7 @@ hex_text_hex_get_property (GObject *object,
 			break;
 
 		case PROP_FADE_ZEROES:
-			g_value_set_boolean (value, self->fade_zeroes);
+			g_value_set_boolean (value, hex_text_hex_get_fade_zeroes (self));
 			break;
 
 		default:
@@ -495,15 +546,32 @@ hex_text_hex_class_init (HexTextHexClass *klass)
 	HEX_TEXT_EDITABLE_CLASS(klass)->render_highlights_for_line = hex_text_hex_render_highlights_for_line;
 	HEX_TEXT_EDITABLE_CLASS(klass)->render_cursor = hex_text_hex_render_cursor;
 
+	/**
+	 * HexTextHex:group-type:
+	 *
+	 * The group type.
+	 */
 	properties[PROP_GROUP_TYPE] = g_param_spec_enum ("group-type", NULL, NULL,
 			HEX_TYPE_GROUP_TYPE,
 			HEX_GROUP_BYTE,
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
 
+	/**
+	 * HexTextHex:lower-nibble:
+	 *
+	 * Whether the lower nibble is selected (`TRUE`) or not (`FALSE`; ie, the
+	 * upper nibble is selected).
+	 */
 	properties[PROP_LOWER_NIBBLE] = g_param_spec_boolean ("lower-nibble", NULL, NULL,
 			FALSE,
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
 
+	/**
+	 * HexTextHex:fade-zeroes:
+	 *
+	 * Whether zero bytes (`0x00`) should be shown as a faded tint in the hex
+	 * display.
+	 */
 	properties[PROP_FADE_ZEROES] = g_param_spec_boolean ("fade-zeroes", NULL, NULL,
 			FALSE,
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
