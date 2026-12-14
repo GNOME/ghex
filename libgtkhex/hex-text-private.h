@@ -5,7 +5,7 @@
 typedef struct
 {
 	int line_height;
-	int top_disp_line;
+	gint64 top_disp_line;
 	int fine_translate_value;
 } HexTextRenderData;
 

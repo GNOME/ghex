@@ -30,7 +30,7 @@ struct _HexTextClass
 
 void hex_text_set_cursor_visible (HexText *self, gboolean visible);
 gboolean hex_text_get_cursor_visible (HexText *self);
-gboolean hex_text_offset_is_visible (HexText *self, gint64 offset, int *line_num);
+gboolean hex_text_offset_is_visible (HexText *self, gint64 offset, int *disp_line_num);
 gboolean hex_text_highlight_is_visible (HexText *self, HexHighlight *highlight, int disp_line_num, int *disp_line_offset_start, int *disp_line_offset_end);
 
 /* Vfunc wrapper functions */

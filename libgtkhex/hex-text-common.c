@@ -127,7 +127,7 @@ hex_text_common_get_cursor_display_line_ends (HexText *self, int count)
 	GtkAdjustment *adj = gtk_scrollable_get_vadjustment (GTK_SCROLLABLE(self));
 	HexTextRenderData *render_data = hex_text_get_render_data (self);
 	int rel_line_num;
-	guint abs_line_num;
+	gint64 abs_line_num;
 	gint64 new_cursor_pos;
 
 	if (! hex_text_offset_is_visible (self, cursor_pos, &rel_line_num))

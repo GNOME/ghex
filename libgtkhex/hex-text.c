@@ -191,7 +191,7 @@ adj_value_changed_cb (GtkAdjustment *adj, HexText *self)
 	double line_pos = value / HEX_ADJ_PIXEL_MULTIPLIER;
 
 	/* Stable integer + fractional split */
-	int top_line = line_pos;
+	gint64 top_line = line_pos;
 	double frac  = line_pos - top_line;
 
 	/* Kill boundary jitter from floating point noise */
@@ -222,9 +222,9 @@ scroll_to_cursor__timeout_func (HexText *self)
 	HexSelection *selection = hex_view_get_selection (HEX_VIEW(self));
 	const gint64 cursor_pos = hex_selection_get_cursor_pos (selection);
 	int cpl = hex_view_get_cpl (HEX_VIEW(self));
-	int cursor_line;
-	int DEBUG_line_num_where_cursor_visible;
-	int adj_distance, adj_modifier, new_adj_value;
+	gint64 cursor_line;
+	int DEBUG_disp_line_num_where_cursor_visible;
+	gint64 adj_distance, adj_modifier, new_adj_value;
 	const int min_scroll_step = HEX_ADJ_PIXEL_MULTIPLIER / 2;
 
 	if (cpl == 0)
@@ -236,19 +236,19 @@ scroll_to_cursor__timeout_func (HexText *self)
 
 	cursor_line = cursor_pos / cpl;
 
-	if (hex_text_offset_is_visible (self, cursor_pos, &DEBUG_line_num_where_cursor_visible))
+	if (hex_text_offset_is_visible (self, cursor_pos, &DEBUG_disp_line_num_where_cursor_visible))
 	{
 		/* Snap adjustment so cursor is not obstructed. */
 		gtk_adjustment_set_value (vadj, render_data->top_disp_line * HEX_ADJ_PIXEL_MULTIPLIER);
 
-		//g_debug ("removing scroll_to_cursor_id - cursor already visible on line num: %d", DEBUG_line_num_where_cursor_visible);
+		//g_debug ("removing scroll_to_cursor_id - cursor already visible on line num: %d", DEBUG_disp_line_num_where_cursor_visible);
 		priv->scroll_to_cursor_id = 0;
 
 		return G_SOURCE_REMOVE;
 	}
 
 #if 0
-	if (hex_text_offset_is_visible (self, cursor_pos, &DEBUG_line_num_where_cursor_visible))
+	if (hex_text_offset_is_visible (self, cursor_pos, &DEBUG_disp_line_num_where_cursor_visible))
 	{
 		/* Snap adjustment right to the top if we're on the top line. Otherwise if
 		 * going up we'll stop scrolling even if the cursor is partially visible
@@ -257,7 +257,7 @@ scroll_to_cursor__timeout_func (HexText *self)
 		if (cursor_line == 0)
 			gtk_adjustment_set_value (vadj, 0);
 
-		g_debug ("removing scroll_to_cursor_id - cursor already visible on line num: %d", DEBUG_line_num_where_cursor_visible);
+		g_debug ("removing scroll_to_cursor_id - cursor already visible on line num: %d", DEBUG_disp_line_num_where_cursor_visible);
 		priv->scroll_to_cursor_id = 0;
 		return G_SOURCE_REMOVE;
 	}
@@ -305,7 +305,7 @@ scroll_to_cursor__timeout_func (HexText *self)
 	gint64 cursor_pos = hex_view_get_cursor_pos (HEX_VIEW(self));
 	int cpl = hex_view_get_cpl (HEX_VIEW(self));
 	int cursor_line;
-	int DEBUG_line_num_where_cursor_visible;
+	int DEBUG_disp_line_num_where_cursor_visible;
 	int adj_modifier;
 
 	if (cpl == 0)
@@ -317,9 +317,9 @@ scroll_to_cursor__timeout_func (HexText *self)
 
 	cursor_line = cursor_pos / cpl;
 
-	if (hex_text_offset_is_visible (self, cursor_pos, &DEBUG_line_num_where_cursor_visible))
+	if (hex_text_offset_is_visible (self, cursor_pos, &DEBUG_disp_line_num_where_cursor_visible))
 	{
-		g_debug ("removing scroll_to_cursor_id - cursor already visible on line num: %d", DEBUG_line_num_where_cursor_visible);
+		g_debug ("removing scroll_to_cursor_id - cursor already visible on line num: %d", DEBUG_disp_line_num_where_cursor_visible);
 		priv->scroll_to_cursor_id = 0;
 		return G_SOURCE_REMOVE;
 	}
@@ -698,8 +698,8 @@ hex_text_get_render_data (HexText *self)
 /**
  * hex_text_offset_is_visible:
  * @offset: the offset to check
- * @line_num: (out) (optional): return location for the line number where
- *   @offset was found, or `NULL`
+ * @disp_line_num: (out) (optional): return location for the relative line
+ *   number within the display where @offset was found, or `NULL`
  *
  * Calculates whether @offset is currently visible in the view.
  *
@@ -707,33 +707,32 @@ hex_text_get_render_data (HexText *self)
  *   @line_num will not be set.
  */
 gboolean
-hex_text_offset_is_visible (HexText *self, gint64 offset, int *line_num)
+hex_text_offset_is_visible (HexText *self, gint64 offset, int *disp_line_num)
 {
 	HexTextPrivate *priv = hex_text_get_instance_private (self);
 	HexTextRenderData *render_data = hex_text_get_render_data (self);
 	int cpl = hex_view_get_cpl (HEX_VIEW(self));
-	int top_line = render_data->top_disp_line;
 	int num_lines = hex_view_get_n_vis_lines (HEX_VIEW(self));
 
 	/* Special case: blank file with nothing in it yet */
 
 	if (offset == 0 && num_lines == 0)
 	{
-		if (line_num)
-			*line_num = 0;
+		if (disp_line_num)
+			*disp_line_num = 0;
 
 		return TRUE;
 	}
 
 	for (int line = 0; line < num_lines; ++line)
 	{
-		gint64 line_start_offset = (top_line + line) * cpl;
+		gint64 line_start_offset = (render_data->top_disp_line + line) * cpl;
 		gint64 line_end_offset = line_start_offset + cpl - 1;
 
 		if (offset >= line_start_offset && offset <= line_end_offset)
 		{
-			if (line_num)
-				*line_num = line;
+			if (disp_line_num)
+				*disp_line_num = line;
 
 			return TRUE;
 		}
@@ -774,10 +773,9 @@ hex_text_highlight_is_visible (HexText *self, HexHighlight *highlight, int disp_
 	HexTextPrivate *priv = hex_text_get_instance_private (self);
 	HexTextRenderData *render_data = hex_text_get_render_data (self);
 	int cpl = hex_view_get_cpl (HEX_VIEW(self));
-	int top_line = render_data->top_disp_line;
 	int num_lines = hex_view_get_n_vis_lines (HEX_VIEW(self));
 
-	gint64 line_start_offset = (top_line + disp_line_num) * cpl;
+	gint64 line_start_offset = (render_data->top_disp_line + disp_line_num) * cpl;
 	gint64 line_end_offset = line_start_offset + cpl - 1;
 
 	gint64 real_start_offset = MIN (highlight->start_offset, highlight->end_offset);
