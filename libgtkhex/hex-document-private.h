@@ -5,6 +5,7 @@
 G_BEGIN_DECLS
 
 /*
+ * @type: [enum@Hex.ChangeType] representing the type of change
  * @start: start offset of the payload, in bytes
  * @end: end offset of the payload, in bytes
  * @rep_len: amount of data to replace at @start, or 0 for data to be inserted
@@ -13,16 +14,16 @@ G_BEGIN_DECLS
  *   if targetting the upper nibble (1st hex digit)
  * @insert: `TRUE` if the operation should be insert mode, `FALSE` if in
  *   overwrite mode
- * @type: [enum@Hex.ChangeType] representing the type of change (ie, a string
- *   or a single byte)
  * @v_string: data representing a multi-byte change if applicable, or `NULL`
  * @v_byte: character representing a single byte to be changed, if applicable
  * @external_file_change: whether the change came externally (typically from
- *   another program) (Since: 4.10)
+ *   another program)
  */
 struct _HexChangeData
 {
 	GObject parent_instance;
+
+	HexChangeType type;
 
 	gint64 start, end;
 	/* `replace length`: length to replace (overwrite); (0 to insert without
@@ -30,7 +31,6 @@ struct _HexChangeData
 	size_t rep_len;
 	gboolean lower_nibble;
 	gboolean insert;
-	HexChangeType type;
 	GBytes *v_string;
 	guint8 v_byte;
 	gboolean external_file_change;

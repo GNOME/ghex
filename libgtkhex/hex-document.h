@@ -47,13 +47,16 @@ G_DECLARE_FINAL_TYPE (HexDocument, hex_document, HEX, DOCUMENT, GObject)
  * HexChangeType:
  * @HEX_CHANGE_STRING: the change is a string
  * @HEX_CHANGE_BYTE: the change is a single byte/character
+ * @HEX_CHANGE_EXTERNAL_FILE_CHANGE: to communicate a change to the document
+ *   from an external application
  *
  * Type of change operation.
  */
 typedef enum
 {
 	HEX_CHANGE_STRING,
-	HEX_CHANGE_BYTE
+	HEX_CHANGE_BYTE,
+	HEX_CHANGE_EXTERNAL_FILE_CHANGE
 } HexChangeType;
 
 #define HEX_TYPE_CHANGE_DATA (hex_change_data_get_type ())

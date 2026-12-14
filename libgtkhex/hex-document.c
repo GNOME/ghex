@@ -1,5 +1,4 @@
-/* vim: colorcolumn=80 ts=4 sw=4
- */
+// vim: colorcolumn=80 ts=4 sw=4
 /* -*- Mode: C; tab-width: 4; indent-tabs-mode: t; c-basic-offset: 4 -*- */
 /* hex-document.c - implementation of a hex document
 
@@ -95,24 +94,54 @@ static GParamSpec *properties[N_PROPERTIES];
 /**
  * HexChangeData:
  *
- * An object containing metadata about a change made
- * to a [class@Hex.Document].
+ * An object containing metadata about a change made to a
+ * [class@Hex.Document].
  *
- * The typical time you will see `HexChangeData` is when creating a handler for
- * the [signal@Hex.Document::document-changed] signal.
+ * The data is modified internally as the `HexDocument` changes, but when
+ * accessed it is read-only.
  *
- * Unless you are creating a customized widget, there is generally no reason to
- * create your own instance of `HexChangeData`.
+ * Although it is not implemented as such, it is utilized in a way similar
+ * to a tagged union.
+ *
+ * The [property@Hex.ChangeData:change-type] property will indicate the
+ * type of change. From there, details of that change may be probed from
+ * other properties within the object. See
+ * [id@hex_change_data_get_change_type] for more information on which
+ * properties are associated with each change type.
+ *
+ * For example:
+ *
+ * ```c
+ * gint64 start_offset, end_offset;
+ *
+ * switch (hex_change_data_get_change_type (change_data)) {
+ *     case HEX_CHANGE_STRING:
+ *         start_offset = hex_change_data_get_start_offset (change_data);
+ *         end_offset = hex_change_data_get_end_offset (change_data);
+ *         // ... do something with the start and end offset
+ *         break;
+ *
+ *     case HEX_CHANGE_EXTERNAL_FILE_CHANGE:
+ *         // show a toast... start_offset and end_offset are not
+ *         // applicable with this type of change.
+ *         break;
+ *
+ *     default:
+ *         // we don't handle any other changes...
+ *         break;
+ * }
+ * ```
  */
+
 enum
 {
 	CD_PROP_0,
+	CD_PROP_CHANGE_TYPE,
 	CD_PROP_START_OFFSET,
 	CD_PROP_END_OFFSET,
 	CD_PROP_REP_LEN,
 	CD_PROP_LOWER_NIBBLE,
 	CD_PROP_INSERT,
-	CD_PROP_CHANGE_TYPE,
 	CD_PROP_STRING,
 	CD_PROP_BYTE,
 	CD_PROP_EXTERNAL_FILE_CHANGE,
@@ -133,6 +162,10 @@ hex_change_data_set_property (GObject *object,
 
 	switch (property_id)
 	{
+		case CD_PROP_CHANGE_TYPE:
+			self->type = g_value_get_enum (value);
+			break;
+
 		case CD_PROP_START_OFFSET:
 			self->start = g_value_get_int64 (value);
 			break;
@@ -151,10 +184,6 @@ hex_change_data_set_property (GObject *object,
 
 		case CD_PROP_INSERT:
 			self->insert = g_value_get_boolean (value);
-			break;
-
-		case CD_PROP_CHANGE_TYPE:
-			self->type = g_value_get_enum (value);
 			break;
 
 		case CD_PROP_STRING:
@@ -186,6 +215,10 @@ hex_change_data_get_property (GObject *object,
 
 	switch (property_id)
 	{
+		case CD_PROP_CHANGE_TYPE:
+			g_value_set_enum (value, hex_change_data_get_change_type (self));
+			break;
+
 		case CD_PROP_START_OFFSET:
 			g_value_set_int64 (value, hex_change_data_get_start_offset (self));
 			break;
@@ -204,10 +237,6 @@ hex_change_data_get_property (GObject *object,
 
 		case CD_PROP_INSERT:
 			g_value_set_boolean (value, hex_change_data_get_insert (self));
-			break;
-
-		case CD_PROP_CHANGE_TYPE:
-			g_value_set_enum (value, hex_change_data_get_change_type (self));
 			break;
 
 		case CD_PROP_STRING:
@@ -251,6 +280,16 @@ hex_change_data_class_init (HexChangeDataClass *klass)
 	object_class->set_property = hex_change_data_set_property;
 	object_class->get_property = hex_change_data_get_property;
 
+	/**
+	 * HexChangeData:change-type:
+	 *
+	 * The change type.
+	 */
+	cd_properties[CD_PROP_CHANGE_TYPE] = g_param_spec_enum ("change-type", NULL, NULL,
+			HEX_TYPE_CHANGE_TYPE,
+			HEX_CHANGE_STRING,
+			default_flags);
+
 	cd_properties[CD_PROP_START_OFFSET] = g_param_spec_int64 ("start-offset", NULL, NULL,
 			0, INT64_MAX, 0,
 			default_flags);
@@ -269,11 +308,6 @@ hex_change_data_class_init (HexChangeDataClass *klass)
 
 	cd_properties[CD_PROP_INSERT] = g_param_spec_boolean ("insert", NULL, NULL,
 			FALSE,
-			default_flags);
-
-	cd_properties[CD_PROP_CHANGE_TYPE] = g_param_spec_enum ("change-type", NULL, NULL,
-			HEX_TYPE_CHANGE_TYPE,
-			HEX_CHANGE_STRING,
 			default_flags);
 
 	cd_properties[CD_PROP_STRING] = g_param_spec_boxed ("string", NULL, NULL,
@@ -331,6 +365,18 @@ hex_change_data_get_insert (HexChangeData *data)
 	return data->insert;
 }
 
+/**
+ * hex_change_data_get_change_type:
+ *
+ * Gets the change type as `HexChangeType`.
+ *
+ * The following is a breakdown of what properties should be inspected in
+ * relation to the change type:
+ *
+ * * **`HEX_CHANGE_STRING`**: `:start-offset`, `:end-offset`, `:rep-len`, `:string`
+ * * **`HEX_CHANGE_BYTE`**: `:start-offset`, `:end-offset` (will be equal to start-offset), `:insert`, `:byte`.
+ * * **`HEX_CHANGE_EXTERNAL_FILE_CHANGE`**: `:external-file-change`
+ */
 HexChangeType
 hex_change_data_get_change_type (HexChangeData *data)
 {
@@ -2171,6 +2217,9 @@ hex_document_real_undo (HexDocument *doc)
 			cd->v_string = g_steal_pointer (&rep_data);
 
 			break;
+
+		default:
+			break;
 		}
 	}
 
@@ -2258,6 +2307,9 @@ hex_document_real_redo (HexDocument *doc)
 			g_bytes_unref (cd->v_string);
 			cd->v_string = g_steal_pointer (&rep_data);
 
+			break;
+
+		default:
 			break;
 		}
 	}
