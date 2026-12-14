@@ -22,6 +22,7 @@ typedef enum
 #define HEX_TYPE_TEXT_ASCII (hex_text_ascii_get_type ())
 G_DECLARE_FINAL_TYPE (HexTextAscii, hex_text_ascii, HEX, TEXT_ASCII, HexTextEditable)
 
+GtkWidget * hex_text_ascii_new (void);
 void hex_text_ascii_set_display_control_characters (HexTextAscii *self, gboolean display_control_characters);
 gboolean hex_text_ascii_get_display_control_characters (HexTextAscii *self);
 void hex_text_ascii_set_encoding (HexTextAscii *self, HexTextAsciiEncodingType encoding);

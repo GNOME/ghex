@@ -11,8 +11,14 @@
 /**
  * HexTextAscii:
  *
- * `HexTextAscii` is an editable ASCII display widget. Most frequently it is used
- * side by side with [type@Hex.TextHex] as a pane within [type@Hex.Widget].
+ * `HexTextAscii` is an editable plaintext display widget. Most frequently it is
+ * used side by side with [type@Hex.TextHex] as a pane within
+ * [type@Hex.Widget].
+ *
+ * Technically, the term 'ASCII' is a bit of a misnomer, because `HexTextAscii`
+ * also has the ability to display plaintext in other encodings (namely,
+ * UTF-8). But since such controls have been referred to as the "ASCII pane" of
+ * a hex editor since time immemorial, we have decided to let the name be.
  */
 
 #define is_ascii(c) (((c) >= 0x20) && ((c) < 0x7f))
@@ -668,4 +674,17 @@ hex_text_ascii_get_encoding (HexTextAscii *self)
 	g_return_val_if_fail (HEX_IS_TEXT_ASCII (self), HEX_TEXT_ASCII_ENCODING_ASCII);
 
 	return self->encoding_type;
+}
+
+/**
+ * hex_text_ascii_new:
+ *
+ * Creates a new `HexTextAscii` widget with a blank [type@Hex.Document].
+ *
+ * Returns: a new `HexTextAscii`.
+ */
+GtkWidget *
+hex_text_ascii_new (void)
+{
+	return g_object_new (HEX_TYPE_TEXT_ASCII, NULL);
 }
