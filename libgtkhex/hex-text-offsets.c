@@ -4,8 +4,6 @@
 
 #include "hex-text-private.h"
 
-#define DEFAULT_OFFSET_CPL	8
-
 /**
  * HexTextOffsets:
  *
@@ -14,10 +12,12 @@
  * [type@Hex.TextHex] and [type@Hex.TextAscii] within [type@Hex.Widget].
  */
 
+#define DEFAULT_MIN_OFFSET_CPL	8
+
 enum
 {
 	PROP_0,
-	PROP_OFFSET_CPL,
+	PROP_MIN_OFFSET_CPL,
 	N_PROPERTIES
 };
 
@@ -27,27 +27,44 @@ struct _HexTextOffsets
 {
 	HexText parent_instance;
 
+	int min_offset_cpl;
 	int offset_cpl;
 };
 
 G_DEFINE_FINAL_TYPE (HexTextOffsets, hex_text_offsets, HEX_TYPE_TEXT)
 
+/**
+ * hex_text_offsets_get_min_offset_cpl:
+ *
+ * Gets the minimum characters per line for the offset display.
+ *
+ * Returns: the minimum characters per line.
+ */
 int
-hex_text_offsets_get_offset_cpl (HexTextOffsets *self)
+hex_text_offsets_get_min_offset_cpl (HexTextOffsets *self)
 {
-	g_return_val_if_fail (HEX_IS_TEXT_OFFSETS (self), 8);
+	g_return_val_if_fail (HEX_IS_TEXT_OFFSETS (self), DEFAULT_MIN_OFFSET_CPL);
 
-	return self->offset_cpl;
+	return self->min_offset_cpl;
 }
 
+/**
+ * hex_text_offsets_set_min_offset_cpl:
+ * @min_offset_cpl: minimum characters per line
+ *
+ * Sets the minimum characters per line for the offset display.
+ */
 void
-hex_text_offsets_set_offset_cpl (HexTextOffsets *self, int offset_cpl)
+hex_text_offsets_set_min_offset_cpl (HexTextOffsets *self, int min_offset_cpl)
 {
 	g_return_if_fail (HEX_IS_TEXT_OFFSETS (self));
 
-	self->offset_cpl = offset_cpl;
+	if (self->min_offset_cpl == min_offset_cpl)
+		return;
 
-	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_OFFSET_CPL]);
+	self->min_offset_cpl = min_offset_cpl;
+
+	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_MIN_OFFSET_CPL]);
 }
 
 static void
@@ -60,8 +77,8 @@ hex_text_offsets_set_property (GObject *object,
 
 	switch (property_id)
 	{
-		case PROP_OFFSET_CPL:
-			hex_text_offsets_set_offset_cpl (self, g_value_get_int (value));
+		case PROP_MIN_OFFSET_CPL:
+			hex_text_offsets_set_min_offset_cpl (self, g_value_get_int (value));
 			break;
 
 		default:
@@ -80,8 +97,8 @@ hex_text_offsets_get_property (GObject *object,
 
 	switch (property_id)
 	{
-		case PROP_OFFSET_CPL:
-			g_value_set_int (value, hex_text_offsets_get_offset_cpl (self));
+		case PROP_MIN_OFFSET_CPL:
+			g_value_set_int (value, hex_text_offsets_get_min_offset_cpl (self));
 			break;
 
 		default:
@@ -97,15 +114,33 @@ hex_text_offsets_format_line (HexText *ht, int line_num, gint64 line_start_offse
 	HexTextRenderData *render_data = hex_text_get_render_data (HEX_TEXT(self));
 	int data_cpl = hex_view_get_cpl (HEX_VIEW(ht));
 	gint64 offset_line_num = (render_data->top_disp_line + line_num) * data_cpl;
-	g_autofree char *offset_str_fmt = g_strdup_printf ("<span font=\"%s\">%%0%dlX</span>", hex_view_get_font (HEX_VIEW(self)), self->offset_cpl);
+	g_autofree char *offset_fmt = NULL;
 	g_autofree char *offset_str = NULL;
+	size_t offset_str_len;
+	g_autofree char *offset_str_markup = NULL;
+	gint64 new_offset_cpl;
+
+	offset_fmt = g_strdup_printf ("%%0%dlX", self->min_offset_cpl);
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-nonliteral"
-	offset_str = g_strdup_printf (offset_str_fmt, offset_line_num);
+	offset_str = g_strdup_printf (offset_fmt, offset_line_num);
 #pragma GCC diagnostic pop
+	offset_str_len = strlen (offset_str);
 
-	return g_steal_pointer (&offset_str);
+	offset_str_markup = g_strdup_printf ("<span font=\"%s\">%s</span>", hex_view_get_font (HEX_VIEW(self)), offset_str);
+
+	/* Set the 'real' offset_cpl - because it could be larger than the minimum */
+
+	new_offset_cpl = MAX (self->min_offset_cpl, offset_str_len);
+
+	if (new_offset_cpl != self->offset_cpl)
+	{
+		self->offset_cpl = new_offset_cpl;
+		gtk_widget_queue_resize (GTK_WIDGET(self));
+	}
+
+	return g_steal_pointer (&offset_str_markup);
 }
 
 static void
@@ -155,8 +190,17 @@ hex_text_offsets_class_init (HexTextOffsetsClass *klass)
 
 	HEX_TEXT_CLASS(klass)->format_line = hex_text_offsets_format_line;
 
-	properties[PROP_OFFSET_CPL] = g_param_spec_int ("offset-cpl", NULL, NULL,
-			0, 100, DEFAULT_OFFSET_CPL,
+	/**
+	 * HexTextOffsets:min-offset-cpl:
+	 *
+	 * Minimum number of characters per line that will be displayed in the
+	 * offset display.
+	 *
+	 * If the line number is high enough that it needs to grow, it will, but it
+	 * will not drop below this number.
+	 */
+	properties[PROP_MIN_OFFSET_CPL] = g_param_spec_int ("min-offset-cpl", NULL, NULL,
+			0, 100, DEFAULT_MIN_OFFSET_CPL,
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
 
 	g_object_class_install_properties (object_class, N_PROPERTIES, properties);
@@ -165,4 +209,5 @@ hex_text_offsets_class_init (HexTextOffsetsClass *klass)
 static void
 hex_text_offsets_init (HexTextOffsets *self)
 {
+	self->offset_cpl = DEFAULT_MIN_OFFSET_CPL;
 }
