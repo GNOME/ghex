@@ -10,6 +10,23 @@
 
 #include "libgtkhex-enums.h"
 
+/**
+ * HexWidget:
+ *
+ * `HexWidget` is a full, high-level hex editor widget for editing
+ * [type@Hex.Document]s.
+ *
+ * By default, it shows three panes side by side: the offset line numbers
+ * ([type@Hex.TextOffsets], the hex display ([type@Hex.TextHex]) and the
+ * plaintext display ([type@Hex.TextAscii]).
+ *
+ * To create a new `HexWidget`, use [id@hex_widget_new].
+ *
+ * From there, the `HexWidget` can be manipulated with its own instance
+ * methods, but the vast majority of manipulations will be done via
+ * [type@Hex.View] methods, since `HexWidget` is a subclass of same.
+ */
+
 enum
 {
 	PROP_0,
@@ -63,6 +80,13 @@ hex_widget_set_show_offsets (HexWidget *self, gboolean show)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_SHOW_OFFSETS]);
 }
 
+/**
+ * hex_widget_get_show_offsets:
+ *
+ * Gets whether the offsets column should be shown.
+ *
+ * Returns: `TRUE` if the offsets column should be shown; `FALSE` otherwise.
+ */
 gboolean
 hex_widget_get_show_offsets (HexWidget *self)
 {
@@ -71,6 +95,12 @@ hex_widget_get_show_offsets (HexWidget *self)
 	return gtk_widget_get_visible (self->offsets);
 }
 
+/**
+ * hex_widget_set_show_offsets:
+ * @show: whether the offsets column should be shown
+ *
+ * Sets whether the offsets column should be shown.
+ */
 void
 hex_widget_set_show_hex (HexWidget *self, gboolean show)
 {
@@ -82,6 +112,13 @@ hex_widget_set_show_hex (HexWidget *self, gboolean show)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_SHOW_HEX]);
 }
 
+/**
+ * hex_widget_get_show_hex:
+ *
+ * Gets whether the hex column should be shown.
+ *
+ * Returns: `TRUE` if the hex column should be shown; `FALSE` otherwise.
+ */
 gboolean
 hex_widget_get_show_hex (HexWidget *self)
 {
@@ -90,6 +127,12 @@ hex_widget_get_show_hex (HexWidget *self)
 	return gtk_widget_get_visible (self->xdisp);
 }
 
+/**
+ * hex_widget_set_show_ascii
+ * @show: whether the ASCII column should be shown
+ *
+ * Sets whether the ASCII column should be shown.
+ */
 void
 hex_widget_set_show_ascii (HexWidget *self, gboolean show)
 {
@@ -101,6 +144,13 @@ hex_widget_set_show_ascii (HexWidget *self, gboolean show)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_SHOW_ASCII]);
 }
 
+/**
+ * hex_widget_get_show_ascii:
+ *
+ * Gets whether the ASCII column should be shown.
+ *
+ * Returns: `TRUE` if the ASCII column should be shown; `FALSE` otherwise.
+ */
 gboolean
 hex_widget_get_show_ascii (HexWidget *self)
 {
@@ -122,7 +172,7 @@ _hex_widget_set_auto_geometry_cpl (HexWidget *self, int auto_geo_cpl)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_AUTO_GEOMETRY_CPL]);
 }
 
-int
+static int
 hex_widget_get_auto_geometry_cpl (HexWidget *self)
 {
 	g_return_val_if_fail (HEX_IS_WIDGET (self), 20);
@@ -130,6 +180,12 @@ hex_widget_get_auto_geometry_cpl (HexWidget *self)
 	return self->auto_geo_cpl;
 }
 
+/**
+ * hex_widget_set_group_type:
+ * @group_type: the group type
+ *
+ * Sets the group type of the hex pane of the widget.
+ */
 void
 hex_widget_set_group_type (HexWidget *self, HexGroupType group_type)
 {
@@ -140,6 +196,13 @@ hex_widget_set_group_type (HexWidget *self, HexGroupType group_type)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_GROUP_TYPE]);
 }
 
+/**
+ * hex_widget_get_group_type:
+ *
+ * Gets the group type of the hex pane of the widget.
+ *
+ * Returns: the group type of the hex pane.
+ */
 HexGroupType
 hex_widget_get_group_type (HexWidget *self)
 {
@@ -517,22 +580,55 @@ hex_widget_class_init (HexWidgetClass *klass)
 
 	/* PROPERTIES */
 
+	/**
+	 * HexWidget:show-offsets:
+	 *
+	 * Whether the [type@Hex.TextOffsets] column should be shown.
+	 */
 	properties[PROP_SHOW_OFFSETS] = g_param_spec_boolean ("show-offsets", NULL, NULL,
 			TRUE,
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
 
+	/**
+	 * HexWidget:show-hex:
+	 *
+	 * Whether the [type@Hex.TextHex] column should be shown.
+	 */
 	properties[PROP_SHOW_HEX] = g_param_spec_boolean ("show-hex", NULL, NULL,
 			TRUE,
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
 
+	/**
+	 * HexWidget:show-ascii:
+	 *
+	 * Whether the [type@Hex.TextAscii] column should be shown.
+	 */
 	properties[PROP_SHOW_ASCII] = g_param_spec_boolean ("show-ascii", NULL, NULL,
 			TRUE,
 			default_flags | G_PARAM_READWRITE | G_PARAM_CONSTRUCT);
 
+	/**
+	 * HexWidget:auto-geometry-cpl:
+	 *
+	 * If [property@Hex.View:auto-geometry] is `TRUE`, this property will
+	 * provide the calculated automatic geometry `cpl` that should be applied.
+	 *
+	 * The fact that this is exposed as a (read-only) property is largely an
+	 * implementation detail. It is unlikely you will need to manually
+	 * retrieve this property.
+	 */
 	properties[PROP_AUTO_GEOMETRY_CPL] = g_param_spec_int ("auto-geometry-cpl", NULL, NULL,
 			0, 10000, 20,
 			default_flags | G_PARAM_READABLE);
 
+	/**
+	 * HexWidget:group-type:
+	 *
+	 * The group type of the [type@Hex.TextHex] column.
+	 *
+	 * This is only a separate property from [property@Hex.TextHex:group-type]
+	 * for convenience and ease of property binding.
+	 */
 	properties[PROP_GROUP_TYPE] = g_param_spec_enum ("group-type", NULL, NULL,
 			HEX_TYPE_GROUP_TYPE,
 			HEX_GROUP_BYTE,
@@ -572,6 +668,13 @@ hex_widget_init (HexWidget *self)
 	g_signal_connect (self, "notify::auto-geometry", G_CALLBACK(auto_geometry_set_cb), NULL);
 }
 
+/**
+ * hex_widget_new:
+ *
+ * Creates a new `HexWidget` with a blank [type@Hex.Document].
+ *
+ * Returns: a new `HexWidget`.
+ */
 GtkWidget *
 hex_widget_new (void)
 {
