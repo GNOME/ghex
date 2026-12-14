@@ -1,6 +1,14 @@
 // vim: linebreak breakindent breakindentopt=shift\:4
 #include "hex-selection.h"
 
+/**
+ * HexSelection:
+ *
+ * `HexSelection` is an object representing a selection within a document. Most
+ * notably, it contains the cursor position, the selection anchor, and a child
+ * [type@Hex.Highlight].
+ */
+
 enum {
 	PROP_0,
 	PROP_HIGHLIGHT,
@@ -45,6 +53,17 @@ hex_selection_real_set_cursor_pos (HexSelection *self, gint64 cursor_pos)
 	sync_highlight (self);
 }
 
+/**
+ * hex_selection_set_cursor_pos:
+ * @cursor_pos: the cursor position
+ *
+ * Sets the cursor position.
+ *
+ * This is implemented as a virtual function to allow subclasses to act upon
+ * setting the cursor position without the overhead of a signal. Unless you
+ * want to write a customized subclass of `HexSelection`, you need not be
+ * concerned about this implementation detail.
+ */
 void
 hex_selection_set_cursor_pos (HexSelection *self, gint64 cursor_pos)
 {
@@ -60,6 +79,13 @@ hex_selection_set_cursor_pos (HexSelection *self, gint64 cursor_pos)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_CURSOR_POS]);
 }
 
+/**
+ * hex_selection_get_cursor_pos:
+ *
+ * Gets the cursor position.
+ *
+ * Returns: the cursor position of the selection.
+ */
 gint64
 hex_selection_get_cursor_pos (HexSelection *self)
 {
@@ -82,6 +108,17 @@ hex_selection_real_set_selection_anchor (HexSelection *self, gint64 selection_an
 	sync_highlight (self);
 }
 
+/**
+ * hex_selection_set_selection_anchor
+ * @selection_anchor: the selection anchor
+ *
+ * Sets the selection anchor (the fixed starting point of a range selection).
+ *
+ * This is implemented as a virtual function to allow subclasses to act upon
+ * setting the cursor position without the overhead of a signal. Unless you
+ * want to write a customized subclass of `HexSelection`, you need not be
+ * concerned about this implementation detail.
+ */
 void
 hex_selection_set_selection_anchor (HexSelection *self, gint64 selection_anchor)
 {
@@ -97,6 +134,13 @@ hex_selection_set_selection_anchor (HexSelection *self, gint64 selection_anchor)
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_SELECTION_ANCHOR]);
 }
 
+/**
+ * hex_selection_get_selection_anchor:
+ *
+ * Gets the selection anchor (the fixed starting point of a range selection).
+ *
+ * Returns: the selection anchor.
+ */
 gint64
 hex_selection_get_selection_anchor (HexSelection *self)
 {
@@ -109,6 +153,16 @@ hex_selection_get_selection_anchor (HexSelection *self)
 	return priv->selection_anchor;
 }
 
+/**
+ * hex_selection_get_start_offset:
+ *
+ * Gets the start offset of the selection.
+ *
+ * This is essentially a convenience function to retrieve the `:start-offset`
+ * of the `HexHighlight`.
+ *
+ * Returns: the start offset.
+ */
 gint64
 hex_selection_get_start_offset (HexSelection *self)
 {
@@ -124,6 +178,16 @@ hex_selection_get_start_offset (HexSelection *self)
 	return retval;
 }
 
+/**
+ * hex_selection_get_end_offset:
+ *
+ * Gets the end offset of the selection.
+ *
+ * This is essentially a convenience function to retrieve the `:start-offset`
+ * of the `HexHighlight`.
+ *
+ * Returns: the end offset.
+ */
 gint64
 hex_selection_get_end_offset (HexSelection *self)
 {
@@ -261,22 +325,49 @@ hex_selection_class_init (HexSelectionClass *klass)
 	klass->set_cursor_pos = hex_selection_real_set_cursor_pos;
 	klass->set_selection_anchor = hex_selection_real_set_selection_anchor;
 
+	/**
+	 * HexSelection:highlight:
+	 *
+	 * The highlight owned by the selection.
+	 */
 	properties[PROP_HIGHLIGHT] = g_param_spec_object ("highlight", NULL, NULL,
 			HEX_TYPE_HIGHLIGHT,
 			default_flags | G_PARAM_READABLE);
 
+	/**
+	 * HexSelection:cursor-pos:
+	 *
+	 * The cursor position of the selection.
+	 */
 	properties[PROP_CURSOR_POS] = g_param_spec_int64 ("cursor-pos", NULL, NULL,
 			0, INT64_MAX, 0,
 			default_flags | G_PARAM_READWRITE);
 
+	/**
+	 * HexSelection:selection-anchor:
+	 *
+	 * The selection anchor (the fixed starting point of a range selection).
+	 */
 	properties[PROP_SELECTION_ANCHOR] = g_param_spec_int64 ("selection-anchor", NULL, NULL,
 			0, INT64_MAX, 0,
 			default_flags | G_PARAM_READWRITE);
 
+	/**
+	 * HexSelection:start-offset:
+	 *
+	 * The start offset of the selection (read-only; mapped to its
+	 * `HexHighlight`).
+	 */
 	properties[PROP_START_OFFSET] = g_param_spec_int64 ("start-offset", NULL, NULL,
 			0, INT64_MAX, 0,
 			default_flags | G_PARAM_READABLE);
 
+	/**
+	 * HexSelection:end-offset:
+	 *
+	 * The end offset of the selection (read-only; mapped to its
+	 * `HexHighlight`).
+	 */
 	properties[PROP_END_OFFSET] = g_param_spec_int64 ("end-offset", NULL, NULL,
 			0, INT64_MAX, 0,
 			default_flags | G_PARAM_READABLE);
@@ -284,7 +375,11 @@ hex_selection_class_init (HexSelectionClass *klass)
 	g_object_class_install_properties (object_class, N_PROPERTIES, properties);
 }
 
-/* Convenience method to set selection_anchor and cursor_pos to the same value
+/**
+ * hex_selection_collapse:
+ * @pos: the cursor position to collapse the selection to
+ *
+ * Convenience method to set selection_anchor and cursor_pos to the same value
  * simultaneously. Can also be used to jump to a cursor position while
  * clearing the highlight.
  */
@@ -297,6 +392,15 @@ hex_selection_collapse (HexSelection *self, gint64 pos)
 	hex_selection_set_cursor_pos (self, pos);
 }
 
+/**
+ * hex_selection_new:
+ *
+ * Creates a new `HexSelection`.
+ *
+ * Its owned child `HexHighlight` will be created automatically.
+ *
+ * Returns: (transfer full): a new `HexSelection`.
+ */
 HexSelection *
 hex_selection_new (void)
 {
