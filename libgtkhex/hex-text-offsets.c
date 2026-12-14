@@ -6,6 +6,14 @@
 
 #define DEFAULT_OFFSET_CPL	8
 
+/**
+ * HexTextOffsets:
+ *
+ * `HexTextOffsets` is a widget that displays the offset line numbers of a
+ * [type@Hex.Document]. Most frequently it is used side by side with
+ * [type@Hex.TextHex] and [type@Hex.TextAscii] within [type@Hex.Widget].
+ */
+
 enum
 {
 	PROP_0,
