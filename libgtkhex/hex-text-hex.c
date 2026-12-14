@@ -539,3 +539,16 @@ hex_text_hex_init (HexTextHex *self)
 		gtk_widget_add_controller (GTK_WIDGET(self), controller);
 	}
 }
+
+/**
+ * hex_text_hex_new:
+ *
+ * Creates a new `HexTextHex` widget with a blank [type@Hex.Document].
+ *
+ * Returns: a new `HexTextHex`.
+ */
+GtkWidget *
+hex_text_hex_new (void)
+{
+	return g_object_new (HEX_TYPE_TEXT_HEX, NULL);
+}
