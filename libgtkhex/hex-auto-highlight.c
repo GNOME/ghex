@@ -12,9 +12,9 @@
  * highlights based on the search criteria in a [type@Hex.SearchInfo] object.
  */
 
-/* Rate in number of seconds (as double) that the auto-highlight will report a progress update for a search operation.
+/* Rate in number of seconds (as integer) that the auto-highlight will report a progress update for a search operation.
  */
-#define PROGRESS_REFRESH_RATE 1.0
+#define PROGRESS_REFRESH_RATE 1
 
 enum
 {
@@ -92,12 +92,31 @@ reset_view_min_and_max (HexAutoHighlight *self)
 	}
 }
 
+static gboolean
+update_refresh_percent (gpointer user_data)
+{
+	HexAutoHighlight *self = user_data;
+	double percent;
+
+	g_assert (HEX_IS_AUTO_HIGHLIGHT (self));
+
+	percent = CLAMP ((double) self->search_info->pos / (double) self->view_max, 0.0, 1.0);
+
+	self->search_progress = percent;
+
+	g_debug ("%s: search progress: %.4f%%", __func__, 100.0 * self->search_progress);
+
+	g_signal_emit (self, signals[SIG_SEARCH_PROGRESS_UPDATE], 0, self->search_progress);
+
+	return G_SOURCE_CONTINUE;
+}
+
 static DexFuture *
 refresh_fiber (gpointer user_data)
 {
 	HexAutoHighlight *self = user_data;
 	g_autoptr(GError) error = NULL;
-	g_autoptr(GTimer) timer = NULL;
+	guint timeout;
 
 	if (self->search_pending)
 		return dex_future_new_reject (G_IO_ERROR, G_IO_ERROR_PENDING, "Search already pending");
@@ -106,7 +125,7 @@ refresh_fiber (gpointer user_data)
 
 	hex_highlight_list_remove_all (self->highlights);
 
-	timer = g_timer_new ();
+	timeout = g_timeout_add_seconds_full (G_PRIORITY_LOW, PROGRESS_REFRESH_RATE, update_refresh_percent, g_object_ref (self), g_object_unref);
 
 	for (;;)
 	{
@@ -141,23 +160,10 @@ refresh_fiber (gpointer user_data)
 			_hex_auto_highlight_add_highlight (self, highlight);
 		}
 
-		/* Update percent */
-
-		if (g_timer_elapsed (timer, NULL) >= PROGRESS_REFRESH_RATE)
-		{
-			double percent = CLAMP ((double) self->search_info->pos / (double) self->view_max, 0.0, 1.0);
-
-			self->search_progress = percent;
-
-			g_debug ("%s: search progress: %.4f%%", __func__, 100.0 * self->search_progress);
-
-			g_signal_emit (self, signals[SIG_SEARCH_PROGRESS_UPDATE], 0, self->search_progress);
-
-			g_timer_start (timer);
-		}
-
 		self->search_info->pos += self->search_info->found_len;
 	}
+
+	g_clear_handle_id (&timeout, g_source_remove);
 
 	self->search_pending = FALSE;
 

@@ -57,6 +57,7 @@ static void undo_stack_free             (HexDocument *doc);
 
 #define MAX_UNDO_DEPTH 1024
 #define REGEX_SEARCH_LEN 1024
+#define SEARCH_CHUNK_SIZE 1024
 
 /* SIGNALS */
 
@@ -1770,70 +1771,170 @@ typedef struct
 {
 	HexDocument *doc;
 	HexSearchInfo *search_info;
-} FindData;
+	GBytes *replace_with;
+	GListModel *change_list;
+	gboolean insert_mode;
+} FindReplaceData;
 
 static void
-find_data_destroy (FindData *data)
+find_replace_data_clear (FindReplaceData *data)
 {
-	g_assert (data);
-
 	g_clear_object (&data->doc);
 	g_clear_object (&data->search_info);
-	g_free (data);
+	g_clear_object (&data->change_list);
+	g_clear_pointer (&data->replace_with, g_bytes_unref);
 }
 
-G_DEFINE_AUTOPTR_CLEANUP_FUNC (FindData, find_data_destroy)
-
-static gboolean
-hex_document_find_forward_sync (HexDocument *doc, HexSearchInfo *search_info)
+static FindReplaceData *
+find_replace_data_ref (FindReplaceData *data)
 {
+	return g_atomic_rc_box_acquire (data);
+}
+
+static void
+find_replace_data_unref (gpointer user_data)
+{
+	FindReplaceData *data = user_data;
+
+	g_atomic_rc_box_release_full (data, (GDestroyNotify) find_replace_data_clear);
+}
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (FindReplaceData, find_replace_data_unref)
+
+static DexFuture *
+fwd_seek_fiber (gpointer user_data)
+{
+	FindReplaceData *data = user_data;
+	int count;
 	gint64 payload;
 
-	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), FALSE);
-	g_return_val_if_fail (HEX_IS_SEARCH_INFO (search_info), FALSE);
+	g_assert (data != NULL);
 
-	payload = hex_buffer_get_payload_size (hex_document_get_buffer (doc));
+	payload = hex_buffer_get_payload_size (hex_document_get_buffer (data->doc));
 
-	while (search_info->pos < payload)
+	dex_return_error_if_fail (data->search_info->pos < payload);
+
+	for (int i = 0;
+			i < SEARCH_CHUNK_SIZE && data->search_info->pos < payload;
+			++i, ++data->search_info->pos)
 	{
-		size_t found_len;
+		size_t found_len = hex_document_compare_data (data->doc, data->search_info);
 
-		if ((found_len = hex_document_compare_data (doc, search_info)) != 0)
-		{
-			_hex_search_info_found (search_info, search_info->pos, found_len);
-			return TRUE;
-		}
-		++search_info->pos;
+		if (found_len > 0)
+			return dex_future_new_for_int64 (found_len);
 	}
 
-	return FALSE;
+	if (data->search_info->pos >= payload) {
+		/* Result not found */
+		return dex_future_new_for_int64 (0);
+	}
+
+	/* Still searching */
+	return dex_future_new_for_int64 (-1);
+}
+
+static DexFuture *
+bkw_seek_fiber (gpointer user_data)
+{
+	FindReplaceData *data = user_data;
+	int count;
+	gint64 payload;
+
+	g_assert (data != NULL);
+
+	payload = hex_buffer_get_payload_size (hex_document_get_buffer (data->doc));
+
+	dex_return_error_if_fail (data->search_info->pos < payload);
+
+	for (int i = 0;
+			i < SEARCH_CHUNK_SIZE && data->search_info->pos >= 0;
+			++i, --data->search_info->pos)
+	{
+		size_t found_len = hex_document_compare_data (data->doc, data->search_info);
+
+		if (found_len > 0)
+			return dex_future_new_for_int64 (found_len);
+	}
+
+	if (data->search_info->pos <= 0) {
+		/* Result not found */
+		return dex_future_new_for_int64 (0);
+	}
+
+	/* Still searching */
+	return dex_future_new_for_int64 (-1);
+}
+
+static DexFuture *
+generic_find_fiber (FindReplaceData *data, DexFiberFunc seek_fiber_func)
+{
+	gint64 found_len = -1;
+
+	g_assert (data != NULL);
+	g_assert (seek_fiber_func != NULL);
+
+	/* seek_fiber_func will increment search_info->pos and do payload bounds checking */
+	for (;;)
+	{
+		g_autoptr(DexFuture) chunk_future = NULL;
+		g_autoptr(GError) error = NULL;
+
+		chunk_future = dex_scheduler_spawn (dex_thread_pool_scheduler_get_default (), 0, seek_fiber_func, find_replace_data_ref (data), find_replace_data_unref);
+
+		found_len = dex_await_int64 (g_steal_pointer (&chunk_future), &error);
+
+		if (error) {
+			g_debug ("%s: %s", __func__, error->message);
+
+			return dex_future_new_for_error (g_steal_pointer (&error));
+		}
+
+		if (found_len >= 0)
+			break;
+	}
+
+	if (found_len > 0)
+	{
+		_hex_search_info_found (data->search_info, data->search_info->pos, MIN (found_len, SIZE_MAX));
+
+		return dex_future_new_true ();
+	}
+
+	return dex_future_new_false ();
 }
 
 static DexFuture *
 find_forward_fiber (gpointer user_data)
 {
-	FindData *find_data = user_data;
-	gboolean ret;
+	FindReplaceData *data = user_data;
 
-	g_assert (find_data != NULL);
+	g_assert (data != NULL);
 
-	ret = hex_document_find_forward_sync (find_data->doc, find_data->search_info);
+	return generic_find_fiber (data, fwd_seek_fiber);
+}
 
-	return dex_future_new_for_boolean (ret);
+static DexFuture *
+find_backward_fiber (gpointer user_data)
+{
+	FindReplaceData *data = user_data;
+
+	g_assert (data != NULL);
+
+	return generic_find_fiber (data, bkw_seek_fiber);
 }
 
 static DexFuture *
 common_find (HexDocument *doc, HexSearchInfo *search_info, DexFiberFunc fiber_func)
 {
-	g_autoptr(FindData) find_data = NULL;
+	g_autoptr(FindReplaceData) data = NULL;
 
 	g_assert (fiber_func != NULL);
 
-	find_data = g_new0 (FindData, 1);
-	find_data->doc = g_object_ref (doc);
-	find_data->search_info = g_object_ref (search_info);
+	data = g_atomic_rc_box_new0 (FindReplaceData);
+	data->doc = g_object_ref (doc);
+	data->search_info = g_object_ref (search_info);
 
-	return dex_scheduler_spawn (dex_thread_pool_scheduler_get_default (), 0, fiber_func, g_steal_pointer (&find_data), (GDestroyNotify) find_data_destroy);
+	return dex_scheduler_spawn (NULL, 0, fiber_func, find_replace_data_ref (data), find_replace_data_unref);
 }
 
 /**
@@ -1857,42 +1958,6 @@ hex_document_find_forward (HexDocument *doc, HexSearchInfo *search_info)
 	dex_return_error_if_fail (HEX_IS_SEARCH_INFO (search_info));
 
 	return common_find (doc, search_info, find_forward_fiber);
-}
-
-static gboolean
-hex_document_find_backward_sync (HexDocument *doc, HexSearchInfo *search_info)
-{
-	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), FALSE);
-	g_return_val_if_fail (HEX_IS_SEARCH_INFO (search_info), FALSE);
-
-	if (search_info->pos <= 0)
-		return FALSE;
-
-	do {
-		size_t found_len;
-
-		--search_info->pos;
-
-		if ((found_len = hex_document_compare_data (doc, search_info)) != 0) {
-			_hex_search_info_found (search_info, search_info->pos, found_len);
-			return TRUE;
-		}
-	} while (search_info->pos > 0);
-
-	return FALSE;
-}
-
-static DexFuture *
-find_backward_fiber (gpointer user_data)
-{
-	FindData *find_data = user_data;
-	gboolean ret;
-
-	g_assert (find_data != NULL);
-
-	ret = hex_document_find_backward_sync (find_data->doc, find_data->search_info);
-
-	return dex_future_new_for_boolean (ret);
 }
 
 /**
@@ -1957,66 +2022,11 @@ get_replace_bytes (GBytes *replace_with, size_t rep_len, gboolean insert_mode)
 	return NULL;
 }
 
-typedef struct
-{
-	HexDocument *doc;
-	HexSearchInfo *search_info;
-	GBytes *replace_with;
-	GListModel *change_list;
-	gboolean insert_mode;
-} ReplaceData;
-
-static void
-replace_data_clear (ReplaceData *data)
-{
-	g_clear_object (&data->doc);
-	g_clear_object (&data->search_info);
-	g_clear_object (&data->change_list);
-	g_clear_pointer (&data->replace_with, g_bytes_unref);
-}
-
-static ReplaceData *
-replace_data_ref (ReplaceData *data)
-{
-	return g_atomic_rc_box_acquire (data);
-}
-
-static void
-replace_data_unref (ReplaceData *data)
-{
-	g_atomic_rc_box_release_full (data, (GDestroyNotify) replace_data_clear);
-}
-
-G_DEFINE_AUTOPTR_CLEANUP_FUNC (ReplaceData, replace_data_unref)
-
-static DexFuture *
-replace_seek_fiber (gpointer user_data)
-{
-	ReplaceData *data = user_data;
-	int count;
-
-	g_assert (data != NULL);
-
-	for (int i = 0; i < 1024; ++i)
-	{
-		size_t found_len;
-
-		if ((found_len = hex_document_compare_data (data->doc, data->search_info)) != 0)
-			return dex_future_new_for_uint64 (found_len);
-
-		++data->search_info->pos;
-	}
-
-	return dex_future_new_for_uint64 (0);
-}
-
 static DexFuture *
 replace_all_fiber (gpointer user_data)
 {
-	ReplaceData *data = user_data;
-	g_autoptr(GError) error = NULL;
-	guint64 found_len64 = 0;
-	size_t found_len = 0;
+	FindReplaceData *data = user_data;
+	gint64 found_len = 0;
 	HexBuffer *buf;
 
 	g_assert (data != NULL);
@@ -2027,35 +2037,33 @@ replace_all_fiber (gpointer user_data)
 
 	while (data->search_info->pos < hex_buffer_get_payload_size (buf))
 	{
-		/* Fiber will increment search_info->pos if a result is NOT found.
-		 * Otherwise, it will be incremented at the bottom of this block if a
-		 * result IS found.
-		 */
 		for (;;)
 		{
 			g_autoptr(DexFuture) chunk_future = NULL;
+			g_autoptr(GError) error = NULL;
 
-			chunk_future = dex_scheduler_spawn (dex_thread_pool_scheduler_get_default (), 0, replace_seek_fiber, replace_data_ref (data), (GDestroyNotify) replace_data_unref);
+			chunk_future = dex_scheduler_spawn (dex_thread_pool_scheduler_get_default (), 0, fwd_seek_fiber, find_replace_data_ref (data), find_replace_data_unref);
 
-			found_len64 = dex_await_uint64 (g_steal_pointer (&chunk_future), &error);
-			found_len = MIN (found_len64, SIZE_MAX);
+			found_len = dex_await_int64 (g_steal_pointer (&chunk_future), &error);
 
 			if (error)
 			{
-				g_debug ("%s: %s", __func__, error->message);
+				g_debug ("%s: error during seek: %s", __func__, error->message);
 
 				hex_document_set_data_multi_end (data->doc, g_steal_pointer (&data->change_list), TRUE);
 
 				return dex_future_new_for_error (g_steal_pointer (&error));
 			}
 
-			if (found_len > 0 || data->search_info->pos >= hex_buffer_get_payload_size (buf))
+			if (found_len >= 0)
 				break;
 		}
 
 		if (found_len > 0)
 		{
 			g_autoptr(GBytes) real_replace_bytes = NULL;
+
+			found_len = MIN (found_len, SIZE_MAX);
 
 			_hex_search_info_found (data->search_info, data->search_info->pos, found_len);
 
@@ -2094,19 +2102,19 @@ DexFuture *
 hex_document_replace_all (HexDocument *doc, HexSearchInfo *search_info, GBytes *replace_with, gboolean insert_mode)
 {
 	g_autoptr(DexFuture) future = NULL;
-	g_autoptr(ReplaceData) data = NULL;
+	g_autoptr(FindReplaceData) data = NULL;
 
 	dex_return_error_if_fail (HEX_IS_DOCUMENT (doc));
 	dex_return_error_if_fail (HEX_IS_SEARCH_INFO (search_info));
 
-	data = g_atomic_rc_box_new0 (ReplaceData);
+	data = g_atomic_rc_box_new0 (FindReplaceData);
 	data->doc = g_object_ref (doc);
 	data->search_info = g_object_ref (search_info);
 	if (replace_with)
 		data->replace_with = g_bytes_ref (replace_with);
 	data->insert_mode = insert_mode;
 
-	future = dex_scheduler_spawn (NULL, 0, replace_all_fiber, g_steal_pointer (&data), (GDestroyNotify) replace_data_unref);
+	future = dex_scheduler_spawn (NULL, 0, replace_all_fiber, find_replace_data_ref (data), find_replace_data_unref);
 
 	return g_steal_pointer (&future);
 }
