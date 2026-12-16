@@ -6,21 +6,6 @@
 
 static void list_model_iface_init (GListModelInterface *iface);
 
-enum
-{
-	PROP_ONE = 1,
-	N_PROPERTIES
-};
-
-static GParamSpec *properties[N_PROPERTIES];
-
-enum signal_types {
-	SIGNAL_ONE,
-	N_SIGNALS
-};
-
-static guint signals[N_SIGNALS];
-
 struct _HexHighlightList
 {
 	GObject parent_instance;
@@ -75,46 +60,6 @@ list_model_iface_init (GListModelInterface *iface)
 /* </GListModelInterface> */
 
 static void
-hex_highlight_list_set_property (GObject *object,
-		guint property_id,
-		const GValue *value,
-		GParamSpec *pspec)
-{
-	HexHighlightList *self = HEX_HIGHLIGHT_LIST(object);
-
-	switch (property_id)
-	{
-		case PROP_ONE:
-			/* --- */
-			break;
-
-		default:
-			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
-			break;
-	}
-}
-
-static void
-hex_highlight_list_get_property (GObject *object,
-		guint property_id,
-		GValue *value,
-		GParamSpec *pspec)
-{
-	HexHighlightList *self = HEX_HIGHLIGHT_LIST(object);
-
-	switch (property_id)
-	{
-		case PROP_ONE:
-			/* --- */
-			break;
-
-		default:
-			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
-			break;
-	}
-}
-
-static void
 hex_highlight_list_init (HexHighlightList *self)
 {
 	self->ht = g_hash_table_new_full (g_int64_hash, g_int64_equal, g_free, (GDestroyNotify)g_ptr_array_unref);
@@ -148,25 +93,6 @@ hex_highlight_list_class_init (HexHighlightListClass *klass)
 
 	object_class->dispose =  hex_highlight_list_dispose;
 	object_class->finalize = hex_highlight_list_finalize;
-
-	object_class->set_property = hex_highlight_list_set_property;
-	object_class->get_property = hex_highlight_list_get_property;
-
-	properties[PROP_ONE] = g_param_spec_string ("property-one", NULL, NULL,
-			/* default: */	"Hello, world!",
-			G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
-
-	g_object_class_install_properties (object_class, N_PROPERTIES, properties);
-
-	signals[SIGNAL_ONE] = g_signal_new_class_handler ("signal-one",
-			G_OBJECT_CLASS_TYPE (object_class),
-			G_SIGNAL_RUN_LAST,
-		/* no default C function */
-			NULL,
-		/* defaults for accumulator, marshaller &c. */
-			NULL, NULL, NULL,	
-		/* No return type or params. */
-			G_TYPE_NONE, 0);
 }
 
 HexHighlightList *
@@ -273,10 +199,8 @@ append_arr (HexHighlightList *self, HexHighlight *highlight)
 /* item = transfer none */
 
 void
-hex_highlight_list_append (HexHighlightList *self, gpointer item)
+hex_highlight_list_append (HexHighlightList *self, HexHighlight *highlight)
 {
-	HexHighlight *highlight = item;
-
 	g_return_if_fail (HEX_IS_HIGHLIGHT_LIST (self));
 	g_return_if_fail (HEX_IS_HIGHLIGHT (highlight));
 
