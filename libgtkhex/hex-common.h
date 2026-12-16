@@ -4,6 +4,8 @@
 
 /**
  * HexGroupType:
+ * @HEX_GROUP_INVALID: group data is invalid. Internal value; should not be
+ *   directly used in application code except for error checking.
  * @HEX_GROUP_BYTE: group data by byte (8-bit)
  * @HEX_GROUP_WORD: group data by word (16-bit)
  * @HEX_GROUP_LONG: group data by long (32-bit)
