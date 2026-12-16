@@ -516,7 +516,7 @@ hex_view_set_marks (HexView *self, HexMarkList *marks)
 
 	if (g_set_object (&priv->marks, marks))
 	{
-		g_signal_connect_object (priv->marks, "items-changed", G_CALLBACK(gtk_widget_queue_draw), self, G_CONNECT_SWAPPED);
+		g_signal_connect_object (priv->marks, "changed", G_CALLBACK(gtk_widget_queue_draw), self, G_CONNECT_SWAPPED);
 
 		g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_MARKS]);
 	}
@@ -555,7 +555,7 @@ hex_view_set_auto_highlights (HexView *self, HexAutoHighlightList *auto_highligh
 
 	if (g_set_object (&priv->auto_highlights, auto_highlights))
 	{
-		g_signal_connect_object (priv->auto_highlights, "items-changed", G_CALLBACK(gtk_widget_queue_draw), self, G_CONNECT_SWAPPED);
+		g_signal_connect_object (priv->auto_highlights, "changed", G_CALLBACK(gtk_widget_queue_draw), self, G_CONNECT_SWAPPED);
 
 		g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_AUTO_HIGHLIGHTS]);
 	}
@@ -647,32 +647,6 @@ hex_view_get_insert_mode (HexView *self)
 
 /* HexAutoHighlight operations */
 
-static void
-ahl_refresh_complete_cb (HexView *self, HexAutoHighlight *auto_highlight)
-{
-	HexViewPrivate *priv = hex_view_get_instance_private (self);
-
-	/* Emit an ::items-changed signal to signify that an individual item has
-	 * changed *within* the list, to force a redraw. Note that this is somewhat
-	 * of an abuse of the GListModel API, since TFM states that the
-	 * ::items-changed signal is only emitted when an item is added/removed
-	 * from the list. Whoopsie-doodle.
-	 *
-	 * FIXME/TODO: Do we want our own custom listmodel with its own refresh
-	 * signal? Need to decide that before finalizing this API.
-	 */
-	for (guint i = 0; i < g_list_model_get_n_items (G_LIST_MODEL(priv->auto_highlights)); ++i)
-	{
-		g_autoptr(HexAutoHighlight) ahl = g_list_model_get_item (G_LIST_MODEL(priv->auto_highlights), i);
-
-		if (ahl == auto_highlight)
-		{
-			g_list_model_items_changed (G_LIST_MODEL(priv->auto_highlights), 0, 0, 0);
-			return;
-		}
-	}
-}
-
 typedef struct
 {
 	HexView *view;
@@ -707,7 +681,7 @@ insert_ahl_fiber (gpointer user_data)
 	auto_highlight = data->auto_highlight;
 	priv = hex_view_get_instance_private (self);
 
-	hex_auto_highlight_list_append (priv->auto_highlights, auto_highlight);
+	hex_list_append (HEX_LIST(priv->auto_highlights), auto_highlight);
 
 	future = hex_auto_highlight_refresh (auto_highlight);
 
@@ -727,8 +701,7 @@ insert_ahl_fiber (gpointer user_data)
 
 	g_debug ("%s: search finished", __func__);
 
-	// FIXME - lame.
-	ahl_refresh_complete_cb (self, auto_highlight);
+	hex_list_emit_changed (HEX_LIST(priv->auto_highlights));
 
 	return dex_future_new_true ();
 }
@@ -777,7 +750,7 @@ hex_view_remove_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight)
 
 	priv = hex_view_get_instance_private (self);
 
-	hex_auto_highlight_list_remove (priv->auto_highlights, auto_highlight);
+	hex_list_remove (HEX_LIST(priv->auto_highlights), auto_highlight);
 }
 
 /**
@@ -794,7 +767,7 @@ hex_view_clear_auto_highlights (HexView *self)
 
 	priv = hex_view_get_instance_private (self);
 
-	hex_auto_highlight_list_remove_all (priv->auto_highlights);
+	hex_list_remove_all (HEX_LIST(priv->auto_highlights));
 }
 
 static void
@@ -1330,9 +1303,7 @@ custom_color_notify_cb (HexView *self, GParamSpec *pspec, HexMark *mark)
 
 	priv = hex_view_get_instance_private (self);
 
-	// FIXME - same 'API abuse' comment applies here as with auto_highlights.
-
-	g_list_model_items_changed (G_LIST_MODEL(priv->marks), 0, 0, 0);
+	hex_list_emit_changed (HEX_LIST(priv->marks));
 }
 
 /**
@@ -1354,7 +1325,7 @@ hex_view_add_mark (HexView *self, HexMark *mark)
 
 	g_signal_connect_object (mark, "notify::custom-color", G_CALLBACK(custom_color_notify_cb), self, G_CONNECT_SWAPPED);
 
-	hex_mark_list_append (priv->marks, mark);
+	hex_list_append (HEX_LIST(priv->marks), mark);
 }
 
 /**
@@ -1375,7 +1346,7 @@ hex_view_delete_mark (HexView *self, HexMark *mark)
 
 	g_signal_handlers_disconnect_by_data (mark, self);
 
-	hex_mark_list_remove (priv->marks, mark);
+	hex_list_remove (HEX_LIST(priv->marks), mark);
 }
 
 /**
