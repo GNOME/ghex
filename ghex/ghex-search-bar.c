@@ -136,18 +136,17 @@ auto_highlight_search_progress_update_cb (GHexSearchBar *self, double progress, 
 	gtk_progress_bar_set_fraction (self->search_progress_bar, progress);
 }
 
-static void
-auto_highlight_refresh_complete_cb (GHexSearchBar *self, HexAutoHighlight *auto_highlight)
+static DexFuture *
+auto_highlight_refresh_complete_cb (DexFuture *future, gpointer user_data)
 {
-	g_assert (GHEX_IS_SEARCH_BAR (self));
-	g_assert (HEX_IS_AUTO_HIGHLIGHT (auto_highlight));
+	GHexSearchBar *self = user_data;
 
-	if (auto_highlight != self->auto_highlight)
-		return;
+	g_assert (GHEX_IS_SEARCH_BAR (self));
 
 	clear_search_progress_widgets (self);
-
 	ghex_search_bar_set_selected_highlight (self, 0);
+
+	return dex_future_new_true ();
 }
 
 static gboolean
@@ -214,12 +213,11 @@ _ghex_search_bar_set_auto_highlight (GHexSearchBar *self, HexAutoHighlight *auto
 
 		g_signal_connect_object (self->auto_highlight, "search-progress-update", G_CALLBACK(auto_highlight_search_progress_update_cb), self, G_CONNECT_SWAPPED);
 
-		g_signal_connect_object (self->auto_highlight, "refresh-complete", G_CALLBACK(auto_highlight_refresh_complete_cb), self, G_CONNECT_SWAPPED);
-
 		self->search_cancellable = dex_cancellable_new ();
 
 		future = hex_view_insert_auto_highlight (substantive_view, self->auto_highlight);
 		future = dex_future_first (future, dex_ref (self->search_cancellable), NULL);
+		future = dex_future_finally (future, auto_highlight_refresh_complete_cb, g_object_ref (self), g_object_unref);
 		dex_future_disown (g_steal_pointer (&future));
 	}
 

@@ -709,8 +709,6 @@ insert_ahl_fiber (gpointer user_data)
 
 	hex_auto_highlight_list_append (priv->auto_highlights, auto_highlight);
 
-	g_signal_connect_object (auto_highlight, "refresh-complete", G_CALLBACK(ahl_refresh_complete_cb), self, G_CONNECT_SWAPPED); 
-
 	future = hex_auto_highlight_refresh (auto_highlight);
 
 	ret = dex_await_boolean (g_steal_pointer (&future), &error);
@@ -728,6 +726,9 @@ insert_ahl_fiber (gpointer user_data)
 	}
 
 	g_debug ("%s: search finished", __func__);
+
+	// FIXME - lame.
+	ahl_refresh_complete_cb (self, auto_highlight);
 
 	return dex_future_new_true ();
 }

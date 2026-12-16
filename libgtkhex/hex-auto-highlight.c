@@ -30,7 +30,6 @@ static GParamSpec *properties[N_PROPERTIES];
 enum
 {
 	SIG_SEARCH_PROGRESS_UPDATE,
-	SIG_REFRESH_COMPLETE,
 	SIG_HIGHLIGHTS_CHANGED,
 	N_SIGNALS
 };
@@ -161,8 +160,6 @@ refresh_fiber (gpointer user_data)
 	}
 
 	self->search_pending = FALSE;
-
-	g_signal_emit (self, signals[SIG_REFRESH_COMPLETE], 0);
 
 	return dex_future_new_true ();
 }
@@ -437,20 +434,6 @@ hex_auto_highlight_class_init (HexAutoHighlightClass *klass)
 			1,
 			G_TYPE_DOUBLE
 			);
-
-	/**
-	 * HexAutoHighlight::refresh-complete:
-	 *
-	 * Emitted when a refresh operation is complete.
-	 */
-	signals[SIG_REFRESH_COMPLETE] = g_signal_new_class_handler (
-			"refresh-complete",
-			G_TYPE_FROM_CLASS (klass),
-			G_SIGNAL_RUN_LAST,
-			NULL,
-			NULL, NULL, NULL,
-			G_TYPE_NONE,
-			0);
 
 	/**
 	 * HexAutoHighlight::highlights-changed:
