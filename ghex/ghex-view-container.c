@@ -327,13 +327,18 @@ activate_mark_action (GtkWidget *widget,
 }
 
 static void
-close_search_bar_action (GtkWidget *widget, const char *action_name, GVariant *parameter)
+clear_search_action (GtkWidget *widget, const char *action_name, GVariant *parameter)
 {
 	GHexViewContainer *self = (GHexViewContainer *) widget;
 
 	g_assert (GHEX_IS_VIEW_CONTAINER (self));
 
-	ghex_pane_close (GHEX_PANE(self->search_bar));
+	/* Two layers of search clearing. If the search bar is open, close it. If it's already closed, clear the whole search query.
+	 */
+	if (self->show_search_bar)
+		ghex_pane_close (GHEX_PANE(self->search_bar));
+	else
+		ghex_search_bar_clear_query (self->search_bar);
 }
 
 static void
@@ -548,10 +553,10 @@ ghex_view_container_class_init (GHexViewContainerClass *klass)
 
 	gtk_widget_class_install_property_action (widget_class, "container.search-bar", "show-search-bar");
 
-	gtk_widget_class_install_action (widget_class, "container.close-search-bar", NULL, close_search_bar_action);
+	gtk_widget_class_install_action (widget_class, "container.clear-search", NULL, clear_search_action);
 
-	/* ESC: close search bar */
-	gtk_widget_class_add_binding_action (widget_class, GDK_KEY_Escape, 0, "container.close-search-bar", NULL);
+	/* ESC: clear search */
+	gtk_widget_class_add_binding_action (widget_class, GDK_KEY_Escape, 0, "container.clear-search", NULL);
 
 	/* < auto-generated activate-mark bindings > */
 

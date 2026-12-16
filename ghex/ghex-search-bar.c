@@ -334,6 +334,14 @@ ghex_search_bar_get_typeahead (GHexSearchBar *self)
 }
 
 void
+ghex_search_bar_clear_query (GHexSearchBar *self)
+{
+	g_return_if_fail (GHEX_IS_SEARCH_BAR (self));
+
+	_ghex_search_bar_set_auto_highlight (self, NULL);
+}
+
+void
 ghex_search_bar_refresh_query (GHexSearchBar *self)
 {
 	HexDocument *search_entry_doc;
