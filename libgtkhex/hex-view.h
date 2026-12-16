@@ -43,7 +43,7 @@ int hex_view_get_n_vis_lines (HexView *self);
 void hex_view_set_insert_mode (HexView *self, gboolean insert_mode);
 gboolean hex_view_get_insert_mode (HexView *self);
 
-void hex_view_insert_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight);
+DexFuture * hex_view_insert_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight);
 void hex_view_remove_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight);
 void hex_view_clear_auto_highlights (HexView *self);
 

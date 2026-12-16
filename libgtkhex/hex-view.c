@@ -732,22 +732,24 @@ insert_ahl_fiber (gpointer user_data)
 	return dex_future_new_true ();
 }
 
-// FIXME - I think, writing the docs, this should maybe return a future. Otherwise it can't be cancelled and it's a bit unclear that it's asynchronous but with no control over what happens.
 /**
  * hex_view_insert_auto_highlight:
  * @auto_highlight: an auto-highlight
  *
  * Insert an auto-highlight into the document, and refresh it immediately.
+ *
+ * Returns: (transfer full): a future which resolves to true upon successful
+ *   insertion and refresh of the auto-highlight, and an error upon failure.
  */
-void
+DexFuture *
 hex_view_insert_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight)
 {
 	HexViewPrivate *priv;
 	g_autoptr(InsertAhlData) data = NULL;
 	g_autoptr(DexFuture) future = NULL;
 
-	g_return_if_fail (HEX_IS_VIEW (self));
-	g_return_if_fail (HEX_IS_AUTO_HIGHLIGHT (auto_highlight));
+	dex_return_error_if_fail (HEX_IS_VIEW (self));
+	dex_return_error_if_fail (HEX_IS_AUTO_HIGHLIGHT (auto_highlight));
 
 	data = g_new0 (InsertAhlData, 1);
 	data->view = g_object_ref (self);
@@ -755,7 +757,7 @@ hex_view_insert_auto_highlight (HexView *self, HexAutoHighlight *auto_highlight)
 
 	future = dex_scheduler_spawn (NULL, 0, insert_ahl_fiber, g_steal_pointer (&data), (GDestroyNotify) insert_ahl_data_destroy);
 
-	dex_future_disown (g_steal_pointer (&future));
+	return g_steal_pointer (&future);
 }
 
 /**

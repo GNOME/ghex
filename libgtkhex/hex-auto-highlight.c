@@ -104,8 +104,6 @@ refresh_fiber (gpointer user_data)
 		return dex_future_new_reject (G_IO_ERROR, G_IO_ERROR_PENDING, "Search already pending");
 
 	self->search_pending = TRUE;
-	dex_clear (&self->cancellable);
-	self->cancellable = dex_cancellable_new ();
 
 	hex_highlight_list_remove_all (self->highlights);
 
@@ -118,13 +116,11 @@ refresh_fiber (gpointer user_data)
 
 		future = hex_document_find_forward (self->document, self->search_info);
 
-		future = dex_future_first (g_steal_pointer (&future), dex_ref (self->cancellable), NULL);
-
 		ret = dex_await_boolean (g_steal_pointer (&future), &error);
 		if (!ret)
 		{
 			if (error) {
-				if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+				if (g_error_matches (error, DEX_ERROR, DEX_ERROR_FIBER_CANCELLED))
 					g_debug ("%s: %s", __func__, error->message);
 				else
 					g_critical ("%s: %s", __func__, error->message);
@@ -165,7 +161,6 @@ refresh_fiber (gpointer user_data)
 	}
 
 	self->search_pending = FALSE;
-	dex_clear (&self->cancellable);
 
 	g_signal_emit (self, signals[SIG_REFRESH_COMPLETE], 0);
 
@@ -375,10 +370,6 @@ hex_auto_highlight_dispose (GObject *object)
 {
 	HexAutoHighlight *self = HEX_AUTO_HIGHLIGHT(object);
 
-	if (self->cancellable)
-		dex_cancellable_cancel (self->cancellable);
-	dex_clear (&self->cancellable);
-
 	g_clear_object (&self->document);
 	g_clear_object (&self->highlights); 
 	g_clear_object (&self->search_info);
@@ -526,23 +517,3 @@ _hex_auto_highlight_build_1d_list (GListModel *auto_highlights)
 	return (GListModel *) g_steal_pointer (&retval);
 }
 #endif
-
-/**
- * hex_auto_highlight_get_cancellable:
- *
- * Gets the cancellable to cancel a refresh operation.
- *
- * This will generally only be possible if the operation is actually currently
- * active and therefore able to be cancelled. Otherwise, `NULL` will be
- * returned and it should thus be assumed that there is no refresh to cancel,
- * or it is not possible to do at the present time.
- *
- * Returns: (transfer none): a cancellable, or `NULL`.
- */
-DexCancellable *
-hex_auto_highlight_get_cancellable (HexAutoHighlight *self)
-{
-	g_return_val_if_fail (HEX_IS_AUTO_HIGHLIGHT (self), NULL);
-
-	return self->cancellable;
-}

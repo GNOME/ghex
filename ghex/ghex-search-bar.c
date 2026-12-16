@@ -50,6 +50,7 @@ struct _GHexSearchBar
 
 	guint search_entry_refresh_timeout_id;
 
+	DexCancellable *search_cancellable;
 	DexCancellable *replace_all_cancellable;
 
 	gboolean refresh_pending;
@@ -96,7 +97,7 @@ show_search_progress (GHexSearchBar *self)
 }
 
 static void
-clear_search_progress (GHexSearchBar *self)
+clear_search_progress_widgets (GHexSearchBar *self)
 {
 	g_assert (GHEX_IS_SEARCH_BAR (self));
 
@@ -110,20 +111,15 @@ _ghex_search_bar_cancel_query (GHexSearchBar *self)
 {
 	g_assert (GHEX_IS_SEARCH_BAR (self));
 
-	clear_search_progress (self);
+	clear_search_progress_widgets (self);
+
+	if (self->search_cancellable)
+		dex_cancellable_cancel (self->search_cancellable);
+	dex_clear (&self->search_cancellable);
 
 	if (self->replace_all_cancellable)
 		dex_cancellable_cancel (self->replace_all_cancellable);
-
 	dex_clear (&self->replace_all_cancellable);
-
-	if (self->auto_highlight)
-	{
-		DexCancellable *ahl_cancellable = hex_auto_highlight_get_cancellable (self->auto_highlight);
-
-		if (ahl_cancellable)
-			dex_cancellable_cancel (ahl_cancellable);
-	}
 }
 
 static void
@@ -149,7 +145,7 @@ auto_highlight_refresh_complete_cb (GHexSearchBar *self, HexAutoHighlight *auto_
 	if (auto_highlight != self->auto_highlight)
 		return;
 
-	clear_search_progress (self);
+	clear_search_progress_widgets (self);
 
 	ghex_search_bar_set_selected_highlight (self, 0);
 }
@@ -201,24 +197,30 @@ _ghex_search_bar_set_auto_highlight (GHexSearchBar *self, HexAutoHighlight *auto
 
 	if (old_auto_highlight)
 	{
-		DexCancellable *cancellable;
+		if (self->search_cancellable)
+			dex_cancellable_cancel (self->search_cancellable);
 
 		hex_view_remove_auto_highlight (substantive_view, old_auto_highlight);
-
-		if ((cancellable = hex_auto_highlight_get_cancellable (old_auto_highlight)) != NULL)
-			dex_cancellable_cancel (cancellable);
 	}
 	g_clear_object (&old_auto_highlight);
 
+	dex_clear (&self->search_cancellable);
+
 	if (auto_highlight)
 	{
+		g_autoptr(DexFuture) future = NULL;
+
 		self->auto_highlight = g_object_ref (g_steal_pointer (&auto_highlight));
 
 		g_signal_connect_object (self->auto_highlight, "search-progress-update", G_CALLBACK(auto_highlight_search_progress_update_cb), self, G_CONNECT_SWAPPED);
 
 		g_signal_connect_object (self->auto_highlight, "refresh-complete", G_CALLBACK(auto_highlight_refresh_complete_cb), self, G_CONNECT_SWAPPED);
 
-		hex_view_insert_auto_highlight (substantive_view, self->auto_highlight);
+		self->search_cancellable = dex_cancellable_new ();
+
+		future = hex_view_insert_auto_highlight (substantive_view, self->auto_highlight);
+		future = dex_future_first (future, dex_ref (self->search_cancellable), NULL);
+		dex_future_disown (g_steal_pointer (&future));
 	}
 
 	g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_AUTO_HIGHLIGHT]);
@@ -894,6 +896,7 @@ ghex_search_bar_init (GHexSearchBar *self)
 {
 	gtk_widget_init_template (GTK_WIDGET(self));
 
+	self->search_cancellable = dex_cancellable_new ();
 	self->replace_all_cancellable = dex_cancellable_new ();
 
 	g_signal_connect_object (self, "notify::search-flags", G_CALLBACK(ghex_search_bar_refresh_query), self, G_CONNECT_SWAPPED);
@@ -938,6 +941,10 @@ ghex_search_bar_dispose (GObject *object)
 	if (self->replace_all_cancellable)
 		dex_cancellable_cancel (self->replace_all_cancellable);
 	dex_clear (&self->replace_all_cancellable);
+
+	if (self->search_cancellable)
+		dex_cancellable_cancel (self->search_cancellable);
+	dex_clear (&self->search_cancellable);
 
 	g_clear_handle_id (&self->search_entry_refresh_timeout_id, g_source_remove);
 

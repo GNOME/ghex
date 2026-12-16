@@ -27,7 +27,6 @@ struct _HexAutoHighlight
 	double search_progress;	/* use-setter */
 
 	gboolean search_pending;
-	DexCancellable *cancellable;
 };
 
 /**

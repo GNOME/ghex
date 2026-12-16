@@ -19,6 +19,5 @@ HexDocument *hex_auto_highlight_get_document (HexAutoHighlight *self);
 void hex_auto_highlight_set_search_info (HexAutoHighlight *self, HexSearchInfo *search_info);
 HexSearchInfo * hex_auto_highlight_get_search_info (HexAutoHighlight *self);
 DexFuture * hex_auto_highlight_refresh (HexAutoHighlight *self);
-DexCancellable * hex_auto_highlight_get_cancellable (HexAutoHighlight *self);
 
 G_END_DECLS
