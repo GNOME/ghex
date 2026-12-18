@@ -26,6 +26,13 @@ hex_auto_highlight_list_init (HexAutoHighlightList *self)
 {
 }
 
+/**
+ * hex_auto_highlight_list_new:
+ *
+ * Creates a new `HexAutoHighlightList`.
+ *
+ * Returns: (transfer full): a new list.
+ */
 HexAutoHighlightList *
 hex_auto_highlight_list_new (void)
 {

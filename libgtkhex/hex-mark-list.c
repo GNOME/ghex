@@ -26,6 +26,13 @@ hex_mark_list_init (HexMarkList *self)
 {
 }
 
+/**
+ * hex_mark_list_new:
+ *
+ * Creates a new `HexMarkList`.
+ *
+ * Returns: (transfer full): a new list.
+ */
 HexMarkList *
 hex_mark_list_new (void)
 {
