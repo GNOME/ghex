@@ -17,7 +17,7 @@ struct _HexListClass
 };
 
 void hex_list_append (HexList *self, gpointer item);
-void hex_list_remove (HexList *self, gpointer item);
+gboolean hex_list_remove (HexList *self, gpointer item);
 void hex_list_remove_all (HexList *self);
 void hex_list_emit_changed (HexList *self);
 gboolean hex_list_find (HexList *self, gpointer item, guint *pos);

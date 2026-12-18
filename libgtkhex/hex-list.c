@@ -164,12 +164,30 @@ hex_list_class_init (HexListClass *klass)
 	object_class->set_property = hex_list_set_property;
 	object_class->get_property = hex_list_get_property;
 
+	/**
+	 * HexList:item-type:
+	 *
+	 * The `GType` of the items held by the list.
+	 */
 	properties[PROP_ITEM_TYPE] = g_param_spec_gtype ("item-type", NULL, NULL,
 			G_TYPE_OBJECT,
 			G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
 
 	g_object_class_install_properties (object_class, N_PROPERTIES, properties);
 
+	/**
+	 * HexList::changed:
+	 *
+	 * Emitted when there has been any change to the list to report, including
+	 * when an item within the list has changed.
+	 *
+	 * In this way, this signal differs from
+	 * [signal@Gio.ListModel::items-changed] which is only meant to report that
+	 * items have been added/removed from a list.
+	 *
+	 * All `::items-changed` signals will also be `::changed` signals but not
+	 * all `::changed` signals will be `::items-changed` signals.
+	 */
 	signals[SIG_CHANGED] = g_signal_new_class_handler ("changed",
 			G_TYPE_FROM_CLASS (klass),
 			G_SIGNAL_RUN_LAST,
@@ -187,6 +205,12 @@ hex_list_init (HexList *self)
 	priv->item_type = G_TYPE_INVALID;
 }
 
+/**
+ * hex_list_append:
+ * @item: the item to add
+ *
+ * Appends @item to the end of the list.
+ */
 void
 hex_list_append (HexList *self, gpointer item)
 {
@@ -199,22 +223,38 @@ hex_list_append (HexList *self, gpointer item)
 	g_list_store_append (priv->store, item);
 }
 
-void
+/**
+ * hex_list_remove:
+ * @item: the item to remove
+ *
+ * Removes @item from the list.
+ *
+ * Returns: `TRUE` if the item was found and removed; `FALSE` if it could not
+ *   be found and was therefore not removed.
+ */
+gboolean
 hex_list_remove (HexList *self, gpointer item)
 {
 	HexListPrivate *priv;
 	guint pos;
 
-	g_return_if_fail (HEX_IS_LIST (self));
+	g_return_val_if_fail (HEX_IS_LIST (self), FALSE);
 	priv = hex_list_get_instance_private (self);
-	g_return_if_fail (g_type_is_a (G_OBJECT_TYPE (item), priv->item_type));
+	g_return_val_if_fail (g_type_is_a (G_OBJECT_TYPE (item), priv->item_type), FALSE);
 
 	if (! g_list_store_find (priv->store, item, &pos))
-		return;
+		return FALSE;
 
 	g_list_store_remove (priv->store, pos);
+
+	return TRUE;
 }
 
+/**
+ * hex_list_remove_all:
+ *
+ * Removes all items in the list.
+ */
 void
 hex_list_remove_all (HexList *self)
 {
@@ -227,6 +267,11 @@ hex_list_remove_all (HexList *self)
 	g_list_store_remove_all (priv->store);
 }
 
+/**
+ * hex_list_emit_changed:
+ *
+ * Convenience method to emit the `::changed` signal.
+ */
 void
 hex_list_emit_changed (HexList *self)
 {
@@ -235,6 +280,17 @@ hex_list_emit_changed (HexList *self)
 	g_signal_emit (self, signals[SIG_CHANGED], 0);
 }
 
+/**
+ * hex_list_find:
+ * @item: item to find in list
+ * @pos: (out) (optional): return location for the position of the item, if
+ *   found
+ *
+ * Finds the position of @item in the list. If it is found, `TRUE` will be
+ *   returned and @pos will be set to the found index of the item.
+ *
+ * Returns: `TRUE` if the item was found.
+ */
 gboolean
 hex_list_find (HexList *self, gpointer item, guint *pos)
 {
