@@ -22,7 +22,7 @@
  * descendant of this class.
  */
 
-#define OFFSCREEN_LINE_MARGIN	1
+#define OFFSCREEN_LINE_MARGIN	2
 #define TOP_LINE_MARGIN			6
 #define FALLBACK_BLINK_RATE		1200	/* in ms - this happens to be the GTK default */
 
