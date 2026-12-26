@@ -1,1126 +1,1260 @@
 # ---------------------------------------------------------
 # Copyright (C) 2001 Free Software Foundation, Inc.
 # Rüstəm Əsgərov <rustam@boun.edu.tr>, 2000-2001.
+# Ramal Rahimov <jhonaluman@gmail.com>, 2026.
 #
 msgid ""
 msgstr ""
 "Project-Id-Version: ghex 1.1.4\n"
-"POT-Creation-Date: 2003-08-11 11:47+0200\n"
-"PO-Revision-Date: 2003-08-11 18:53+0200\n"
-"Last-Translator: Mətin Əmirov <metin@karegen.com>\n"
-"Language-Team: Azerbaijani Turkish <gnome@azitt.com>\n"
+"Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/ghex/issues/\n"
+"POT-Creation-Date: 2026-10-14 18:41+0000\n"
+"PO-Revision-Date: 2026-12-26 19:30+0300\n"
+"Last-Translator: Ramal Rahimov <jhonaluman@gmail.com>\n"
+"Language-Team: Azerbaijan Linux Community <https://azelinux.com>\n"
 "Language: az\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-# src/preferences.c:166
-#: ghex.desktop.in.h:1
-msgid "GNOME Hexadecimal Editor"
-msgstr "GNOME Onaltılıq Editoru"
-
-#: ghex.desktop.in.h:2
+#: data/org.gnome.GHex.desktop.in.in:4
 msgid "Hex Editor"
-msgstr "Onaltılıq Editor"
+msgstr "Onaltılıq redaktor"
+
+#: data/org.gnome.GHex.desktop.in.in:5 data/org.gnome.GHex.metainfo.xml.in.in:7
+msgid "Inspect and edit binary files"
+msgstr "Binar faylları yoxlayın və redaktə edin"
+
+#. Translators: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon! Here, 'binary' means a binary file (not the base-2 numeric system).
+#: data/org.gnome.GHex.desktop.in.in:7
+msgid "binary;debug;hexadecimal;"
+msgstr "binar;sazlama;onaltılıq;binary;debug;hexadecimal;"
+
+#: data/org.gnome.GHex.desktop.in.in:20
+msgid "New Window"
+msgstr "Yeni pəncərə"
+
+# src/chartable.c:90 src/converter.c:73
+#: data/org.gnome.GHex.metainfo.xml.in.in:6 src/ghex-application-window.ui.in:151
+msgid "GHex"
+msgstr "GHex"
+
+#: data/org.gnome.GHex.metainfo.xml.in.in:9
+msgid "GHex is a hex editor for the GNOME desktop."
+msgstr "GHex GNOME iş masası üçün onaltılıq redaktordur."
+
+#: data/org.gnome.GHex.metainfo.xml.in.in:12
+msgid "GHex can load raw data from binary files and display them for editing in the traditional hex editor view. The display is split in two columns, with hexadecimal values in one column and the ASCII representation in the other. GHex is a useful tool for working with raw data."
+msgstr "GHex binar fayllardan xam verilənləri yükləyib ənənəvi onaltılıq redaktor görünüşündə redaktə üçün göstərə bilər. Ekran iki sütuna bölünür: birində onaltılıq dəyərlər, digərində ASCII təsviri göstərilir. GHex xam verilənlərlə işləmək üçün faydalı alətdir."
+
+#: data/org.gnome.GHex.metainfo.xml.in.in:43
+msgid "Logan Rathbone"
+msgstr "Logan Rathbone"
+
+# src/chartable.c:97
+#: src/chartable.ui:30
+msgid "Character table"
+msgstr "Simvol cədvəli"
 
 # src/chartable.c:90 src/converter.c:83
-#: src/chartable.c:140
+#: src/chartable.ui:44 src/find-options.ui:69
 msgid "ASCII"
 msgstr "ASCII"
 
 # src/chartable.c:90 src/converter.c:73
-#: src/chartable.c:140
+#: src/chartable.ui:69 src/find-options.ui:65
 msgid "Hex"
 msgstr "Onaltılıq"
 
 # src/chartable.c:90 src/converter.c:63 src/preferences.c:161
-#: src/chartable.c:140
-#: src/preferences.c:164
+#: src/chartable.ui:94 src/preferences.ui:164
 msgid "Decimal"
 msgstr "Onluq"
 
 # src/chartable.c:91
-#: src/chartable.c:141
+#: src/chartable.ui:119
 msgid "Octal"
-msgstr "Səkkizli"
+msgstr "Səkkizlik"
 
 # src/chartable.c:91 src/converter.c:53
-#: src/chartable.c:141
+#: src/chartable.ui:144
 msgid "Binary"
-msgstr "Ikili"
+msgstr "İkilik"
 
-# src/chartable.c:97
-#: src/chartable.c:157
-msgid "Character table"
-msgstr "Xarakter cədvəli"
+#: src/common-ui.c:246
+msgid "This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version."
+msgstr "Bu proqram azad proqram təminatıdır; siz onu Free Software Foundation tərəfindən dərc edilmiş GNU Ümumi İctimai Lisenziyasının 2-ci versiyası və ya (istəyinizə görə) hər hansı sonrakı versiyasının şərtləri ilə yenidən yaya və/və ya dəyişə bilərsiniz."
+
+#: src/common-ui.c:250
+msgid "This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details."
+msgstr "Bu proqram faydalı olacağı ümidi ilə yayılır, lakin HEÇ BİR ZƏMANƏT VERİLMİR; hətta SATIŞA YARARLILIQ və ya MÜƏYYƏN MƏQSƏDƏ UYĞUNLUQ barədə nəzərdə tutulan zəmanət də yoxdur.  Ətraflı məlumat üçün GNU Ümumi İctimai Lisenziyasına baxın."
+
+#: src/common-ui.c:254
+msgid "You should have received a copy of the GNU General Public License along with this program; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA"
+msgstr "Bu proqramla birlikdə GNU Ümumi İctimai Lisenziyasının surətini almış olmalısınız; almamısınızsa, bu ünvana yazın: Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA"
+
+#. Translators: these two strings here indicate the copyright time span,
+#. e.g. 1998-2018.
+#: src/common-ui.c:266
+#, c-format
+msgid "Copyright © %d–%d The GHex authors"
+msgstr "Müəllif hüququ © %d–%d GHex müəllifləri"
+
+#: src/common-ui.c:286
+msgid "translator-credits"
+msgstr "Ramal Rahimov <jhonaluman@gmail.com>, 2026"
+
+# src/ui.c:226 src/ui.c:539
+#. Translators: This is an error string for a print-related error
+#. * dialog.  The %s is the error generated by GError.
+#: src/common-ui.c:351
+#, c-format
+msgid "An error has occurred: %s"
+msgstr "Xəta baş verdi: %s"
+
+#: src/common-ui.c:372 src/find-dialog.ui:99 src/jump-dialog.ui:64 src/mark-dialog.ui:152
+msgid "Close"
+msgstr "Bağla"
 
 # src/converter.c:44
-#: src/converter.c:209
+#: src/converter.c:166
 msgid "Base Converter"
-msgstr "Baza Dönüşdürücüsü"
+msgstr "Say sistemi çeviricisi"
 
 # src/chartable.c:91 src/converter.c:53
 #. entries
-#: src/converter.c:228
+#: src/converter.c:176
 msgid "_Binary:"
-msgstr "_İkili:"
+msgstr "_İkilik:"
 
 # src/chartable.c:91
-#: src/converter.c:230
+#: src/converter.c:178
 msgid "_Octal:"
-msgstr "_Səkkizli:"
+msgstr "_Səkkizlik:"
 
 # src/chartable.c:90 src/converter.c:63 src/preferences.c:161
-#: src/converter.c:232
+#: src/converter.c:180
 msgid "_Decimal:"
 msgstr "_Onluq:"
 
 # src/chartable.c:90 src/converter.c:73
-#: src/converter.c:234
+#: src/converter.c:182
 msgid "_Hex:"
 msgstr "_Onaltılıq:"
 
 # src/chartable.c:90 src/converter.c:83
-#: src/converter.c:236
+#: src/converter.c:184
 msgid "_ASCII:"
 msgstr "_ASCII:"
 
 # src/converter.c:93
 #. get cursor button
-#: src/converter.c:240
+#: src/converter.c:188
 msgid "_Get cursor value"
-msgstr "Kursor koordinatlarını _al"
+msgstr "Kursordakı dəyəri _al"
 
-# src/converter.c:93
-#: src/converter.c:254
-msgid "Get cursor value"
-msgstr "Kursor dəyərini _al"
+#: src/converter.c:189
+msgid "_Close"
+msgstr "_Bağla"
 
-#: src/converter.c:254
+#: src/converter.c:199
 msgid "Gets the value at cursor in binary, octal, decimal, hex and ASCII"
-msgstr "Kursordaki dəyəri ikili, səkkizli, onluq, onaltılıq və ASCII olaraq alır"
+msgstr "Kursordakı dəyəri ikilik, səkkizlik, onluq, onaltılıq və ASCII şəklində alır"
 
 # src/converter.c:194
-#: src/converter.c:387
+#: src/converter.c:339
 msgid "ERROR"
 msgstr "XƏTA"
 
-# src/findreplace.c:58 src/main.c:96
-#: src/findreplace.c:60
-#: src/ui.c:891
-#, c-format
-msgid "GHex (%s): Find Data"
-msgstr "GHex (%s): Mə'lumat tap"
-
-# src/findreplace.c:67
-#: src/findreplace.c:69
-#, c-format
-msgid "Search for %s"
-msgstr "%s tap"
-
-# src/findreplace.c:83
-#: src/findreplace.c:86
-msgid "Find _Next"
-msgstr "_Sonrakını Tap"
-
-# src/findreplace.c:91
-#: src/findreplace.c:94
-msgid "Find _Previous"
-msgstr "_Əvvəlkini Tap"
-
-# src/findreplace.c:157
-#: src/findreplace.c:118
-#: src/findreplace.c:210
-msgid "Find Data"
-msgstr "mə'lumat tap"
-
-#: src/findreplace.c:118
-#: src/findreplace.c:210
+#: src/find-dialog.ui:38
 msgid "Enter the hex data or ASCII data to search for"
-msgstr "Axtarılacaq onaltılıq ya da ASCII mə'lumatı girin"
+msgstr "Axtarılacaq onaltılıq və ya ASCII verilənləri daxil edin"
+
+# src/findreplace.c:157
+#: src/find-dialog.ui:41
+msgid "Find String"
+msgstr "Sətri tap"
 
 # src/findreplace.c:83
-#: src/findreplace.c:119
-msgid "Find Next"
-msgstr "Sonrakını tap"
+#: src/find-dialog.ui:58
+msgid "Find _Next"
+msgstr "_Növbətini tap"
 
-#: src/findreplace.c:119
-#: src/findreplace.c:212
+#: src/find-dialog.ui:62
 msgid "Finds the next occurrence of the search string"
-msgstr "Axtarılan qatarın bir sonrakı nümunəsini tapar"
+msgstr "Axtarılan sətrin növbəti təkrarını tapır"
 
 # src/findreplace.c:91
-#: src/findreplace.c:120
-msgid "Find previous"
-msgstr "Əvvəlkini tap"
+#: src/find-dialog.ui:67
+msgid "Find _Previous"
+msgstr "Ə_vvəlkini tap"
 
-#: src/findreplace.c:120
-msgid "Finds the previous occurrence of the search string "
-msgstr "Axtarılan qatarın bir öncəki nümunəsini tapar"
+#: src/find-dialog.ui:70
+msgid "Finds the previous occurrence of the search string"
+msgstr "Axtarılan sətrin əvvəlki təkrarını tapır"
 
-#: src/findreplace.c:121
-#: src/findreplace.c:215
-#: src/findreplace.c:263
-msgid "Cancel"
-msgstr "Ləğv Et"
+#: src/find-dialog.ui:75
+msgid "_Clear"
+msgstr "_Təmizlə"
 
-#: src/findreplace.c:121
-msgid "Closes find data window"
-msgstr "mə'lumat tap pəncərəsini qapadır"
+#: src/find-dialog.ui:78
+msgid "Clears the data you are searching for"
+msgstr "Axtardığınız verilənləri təmizləyir"
 
-# src/findreplace.c:127 src/main.c:98
-#: src/findreplace.c:140
-#: src/ui.c:889
-#, c-format
-msgid "GHex (%s): Find & Replace Data"
-msgstr "GHex (%s): Mə'lumatı tap & dəyişdir"
+# src/findreplace.c:91
+#: src/find-dialog.ui:88
+msgid "Find options"
+msgstr "Axtarış seçimləri"
 
-# src/findreplace.c:141
-#: src/findreplace.c:155
-#, c-format
-msgid "Replace %s"
-msgstr "%s dəyişdir"
+#: src/find-dialog.ui:89
+msgid "View options of the find pane"
+msgstr "Axtarış panelinin seçimlərinə bax"
 
-# src/findreplace.c:157
-#: src/findreplace.c:172
-msgid "Find _next"
-msgstr "_Sonrakını tap"
+#: src/find-dialog.ui:100
+msgid "Closes the find pane"
+msgstr "Axtarış panelini bağlayır"
 
-# src/findreplace.c:165
-#: src/findreplace.c:180
-#: src/ghex-ui.xml.h:84
-msgid "_Replace"
-msgstr "_Dəyişdir"
+#: src/find-options.ui:35
+msgid "_Regular expressions"
+msgstr "_Müntəzəm ifadələr"
 
-# src/findreplace.c:173
-#: src/findreplace.c:188
-msgid "Replace _All"
-msgstr "_Hamsını Dəyişdir"
+#: src/find-options.ui:44
+msgid "_Ignore case"
+msgstr "_Registri nəzərə alma"
 
-# src/findreplace.c:165
-#: src/findreplace.c:211
-msgid "Replace Data"
-msgstr "mə'lumatı Dəyişdir"
+#: src/find-options.ui:60
+msgid "Show:"
+msgstr "Göstər:"
 
-#: src/findreplace.c:211
-msgid "Enter the hex data or ASCII data to replace with"
-msgstr "Əvəz ediləcək onaltılıq ya da ASCII mə'lumatı girin"
+#: src/find-options.ui:73 src/preferences.ui:170
+msgid "Both"
+msgstr "Hər ikisi"
 
-# src/findreplace.c:157
-#: src/findreplace.c:212
-msgid "Find next"
-msgstr "Sonrakını tap"
+#: src/findreplace.c:226
+msgid "No string provided."
+msgstr "Sətir verilməyib."
 
-# src/findreplace.c:165
-#: src/findreplace.c:213
-#: src/ghex-ui.xml.h:48
-msgid "Replace"
-msgstr "Dəyişdir"
+#: src/findreplace.c:398
+msgid ""
+"Beginning of file reached.\n"
+"\n"
+"No further matches found."
+msgstr ""
+"Faylın əvvəlinə çatıldı.\n"
+"\n"
+"Başqa uyğunluq tapılmadı."
 
-#: src/findreplace.c:213
-msgid "Replaces the search string with the replace string"
-msgstr "Axtarılan qatarı əvəz etmə qatarıyla dəyişdirir"
+#: src/findreplace.c:400
+msgid ""
+"Beginning of file reached.\n"
+"\n"
+"No occurrences found from cursor."
+msgstr ""
+"Faylın əvvəlinə çatıldı.\n"
+"\n"
+"Kursordan başlayaraq uyğunluq tapılmadı."
 
-# src/findreplace.c:173
-#: src/findreplace.c:214
-msgid "Replace All"
-msgstr "Hamsını dəyişdir"
+#: src/findreplace.c:410
+msgid ""
+"End of file reached.\n"
+"\n"
+"No further matches found."
+msgstr ""
+"Faylın sonuna çatıldı.\n"
+"\n"
+"Başqa uyğunluq tapılmadı."
 
-#: src/findreplace.c:214
-msgid "Replaces all occurrences of the search string with the replace string"
-msgstr "Axtarılan qatarla eyni bütün nümunələri əvəz etmə qatarıyla dəyişdirir"
-
-#: src/findreplace.c:215
-msgid "Closes find and replace data window"
-msgstr "Tap və əvəz et pəncərəsini qapadır"
-
-# src/findreplace.c:206 src/main.c:100
-#: src/findreplace.c:231
-#: src/ui.c:887
-#, c-format
-msgid "GHex (%s): Jump To Byte"
-msgstr "GHex (%s): Bayta Get"
-
-#: src/findreplace.c:261
-msgid "Jump to byte"
-msgstr "Bayta Get"
-
-#: src/findreplace.c:261
-msgid "Enter the byte to jump to"
-msgstr "Gediləcək baytı girin"
-
-#: src/findreplace.c:262
-msgid "OK"
-msgstr "Oldu"
-
-#: src/findreplace.c:262
-msgid "Jumps to the specified byte"
-msgstr "GHex (%s): Bayta Get"
-
-#: src/findreplace.c:263
-msgid "Closes jump to byte window"
-msgstr "Bayta Get pəncərəsini qapadır"
-
-# src/findreplace.c:295 src/findreplace.c:320 src/findreplace.c:372
-#: src/findreplace.c:329
-#: src/findreplace.c:357
-#: src/findreplace.c:413
-msgid "There is no active document to search!"
-msgstr "Axtarmaq üçün fəal sənəd yoxdur!"
-
-# src/findreplace.c:399 src/findreplace.c:436
-#: src/findreplace.c:337
-#: src/findreplace.c:365
-msgid "The string is not appropriate for the selected data type!"
-msgstr "Seçili mə'lumat növü üçün bu qatar uyğun deyil!"
-
-# src/findreplace.c:310 src/findreplace.c:388
-#: src/findreplace.c:344
-#: src/findreplace.c:430
-msgid "End Of File reached"
-msgstr "Faylın sonuna çatdım"
-
-#: src/findreplace.c:345
-#: src/findreplace.c:374
-#: src/findreplace.c:429
-msgid "String was not found!\n"
-msgstr "Qatar tapılmadı!\n"
-
-# src/findreplace.c:336
-#: src/findreplace.c:373
-msgid "Beginning Of File reached"
-msgstr "Faylın əvvəlinə çatdım"
-
-# src/findreplace.c:345
-#: src/findreplace.c:385
-msgid "There is no active document to move the cursor in!"
-msgstr "Kursoru hərəkət etdirmək üçün fəal sənəd yoxdur!"
+#: src/findreplace.c:412
+msgid ""
+"End of file reached.\n"
+"\n"
+"No occurrences found from cursor."
+msgstr ""
+"Faylın sonuna çatıldı.\n"
+"\n"
+"Kursordan başlayaraq uyğunluq tapılmadı."
 
 # src/findreplace.c:350
-#: src/findreplace.c:390
-msgid "No offset has been specified!"
-msgstr "Ofset tanımlanmadı!"
+#: src/findreplace.c:483
+msgid "No offset has been specified."
+msgstr "Ofset göstərilməyib."
+
+#: src/findreplace.c:508
+msgid "The specified offset is beyond the  file boundaries."
+msgstr "Göstərilən ofset faylın hüdudlarından kənardır."
 
 # src/findreplace.c:357
-#: src/findreplace.c:397
-msgid "Can not position cursor beyond the End Of File!"
-msgstr "Kursor fayl sonundan sonra yerləşdirilə bilməz!"
-
-# src/findreplace.c:362
-#: src/findreplace.c:402
-msgid "The offset must be a positive integer value!"
-msgstr "Offset müsbət rəgəm olmalıdır!"
-
-# src/findreplace.c:303 src/findreplace.c:328 src/findreplace.c:380
-#: src/findreplace.c:421
-msgid "There seems to be no string to search for!"
-msgstr "Axtarmaq üçün kəlmə yoxdur!"
-
-# src/findreplace.c:399 src/findreplace.c:436
-#: src/findreplace.c:443
-msgid "There is no active buffer to replace data in!"
-msgstr "Mə'lumat dəğiştirmək üçün fəal ara yaddaş yoxdur!"
-
-#: src/findreplace.c:455
-#: src/findreplace.c:496
-msgid "Strings are not appropriate for the selected data type!"
-msgstr "Qatarlar seçili mə'lumat növünə uyğun gəlmir!"
-
-# src/findreplace.c:425
-#: src/findreplace.c:470
-#: src/findreplace.c:471
-msgid "End Of File reached!"
-msgstr "Faylın sonuna çatdım!"
-
-# src/findreplace.c:399 src/findreplace.c:436
-#: src/findreplace.c:484
-msgid "There is no active document to replace data in!"
-msgstr "Mə'lumatı dəğiştirmək üçün fəal sənəd yoxdur!"
-
 #: src/findreplace.c:516
-msgid "No occurences were found."
-msgstr "Heç bir nümunə tapıla bilmədi."
+msgid "Can not position cursor beyond the end of file."
+msgstr "Kursoru faylın sonundan kənara yerləşdirmək olmur."
 
-# src/findreplace.c:463
-#: src/findreplace.c:519
+#: src/findreplace.c:527
+msgid ""
+"You may only give the offset as:\n"
+"  - a positive decimal number, or\n"
+"  - a hex number, beginning with '0x', or\n"
+"  - a '+' or '-' sign, followed by a relative offset"
+msgstr ""
+"Ofseti yalnız belə verə bilərsiniz:\n"
+"  - müsbət onluq ədəd və ya\n"
+"  - “0x” ilə başlayan onaltılıq ədəd və ya\n"
+"  - “+” və ya “-” işarəsi və ondan sonra nisbi ofset"
+
+#: src/findreplace.c:586
+msgid "String was not found."
+msgstr "Sətir tapılmadı."
+
+#: src/findreplace.c:650
 #, c-format
-msgid "Replaced %d occurencies."
-msgstr "%d dənə dəyişdirdim."
+msgid "Search complete: %d replacements made."
+msgstr "Axtarış tamamlandı: %d əvəzləmə edildi."
 
-#: src/ghex-ui.xml.h:1
-msgid "About this application"
-msgstr "Bu proqram haqqında"
+#: src/findreplace.c:657
+msgid "No occurrences were found."
+msgstr "Uyğunluq tapılmadı."
 
-# src/hex-document-ui.c:87
-#: src/ghex-ui.xml.h:2
-msgid "Add View"
-msgstr "Görünüş Əlavə Et"
+#. Translators: this is the string for an untitled buffer that will
+#. * be displayed in the titlebar when a user does File->New
+#: src/ghex-application-window.c:43 src/hex-document.c:1174
+msgid "Untitled"
+msgstr "Adsız"
 
-# src/hex-document-ui.c:88
-#: src/ghex-ui.xml.h:3
-msgid "Add a new view to the buffer"
-msgstr "Ara yaddaşa yeni görünüş əlavə et"
+#: src/ghex-application-window.c:359
+msgid "There was an error saving the file."
+msgstr "Faylı saxlayarkən xəta baş verdi."
 
-# src/ui.c:108
-#: src/ghex-ui.xml.h:4
-#: src/ui.c:64
-msgid "Bytes"
-msgstr "Baytlar"
+#: src/ghex-application-window.c:401
+msgid "Save Changes?"
+msgstr "Dəyişikliklər saxlanılsın?"
 
-# src/preferences.c:172
-#: src/ghex-ui.xml.h:5
-msgid "C_ut"
-msgstr "Kə_s"
+#: src/ghex-application-window.c:404
+msgid ""
+"Open documents contain unsaved changes.\n"
+"Changes which are not saved will be permanently lost."
+msgstr ""
+"Açıq sənədlərdə saxlanılmamış dəyişikliklər var.\n"
+"Saxlanılmayan dəyişikliklər həmişəlik itəcək."
 
-# src/ui.c:76
-#: src/ghex-ui.xml.h:6
-msgid "Character Table..."
-msgstr "Xarakter Cədvəli..."
+#: src/ghex-application-window.c:407 src/ghex-application-window.c:536 src/ghex-application-window.c:1272 src/paste-special.ui:53
+msgid "_Cancel"
+msgstr "İ_mtina et"
 
-# src/ui.c:76
-#: src/ghex-ui.xml.h:7
-msgid "Character _Table..."
-msgstr "Xarakter _Lövhəsi..."
+#: src/ghex-application-window.c:408 src/ghex-application-window.c:537
+msgid "_Discard"
+msgstr "_Ləğv et"
 
-#: src/ghex-ui.xml.h:8
-msgid "Close"
-msgstr "bağla"
+#. Translators: %s is the filename that is currently being
+#. * edited.
+#: src/ghex-application-window.c:523
+#, c-format
+msgid "%s has been edited since opening."
+msgstr "%s açılandan sonra redaktə edilib."
 
-#: src/ghex-ui.xml.h:9
-msgid "Close the current file"
-msgstr "Hazırkı faylı bağla"
+#: src/ghex-application-window.c:527
+msgid "The buffer has been edited since opening."
+msgstr "Bufer açılandan sonra redaktə edilib."
 
-#: src/ghex-ui.xml.h:10
-msgid "Configure the application"
-msgstr "Proqram tə'minatını quraşdır"
+#: src/ghex-application-window.c:534
+msgid "Would you like to save your changes?"
+msgstr "Dəyişikliklərinizi saxlamaq istəyirsiniz?"
 
-# src/preferences.c:298
-#: src/ghex-ui.xml.h:11
-msgid "Contents"
-msgstr "Məzmun"
+#: src/ghex-application-window.c:538
+msgid "_Save"
+msgstr "_Saxla"
 
-# src/ui.c:74
-#: src/ghex-ui.xml.h:12
-msgid "Converter..."
-msgstr "Dönüşdürücü..."
+#: src/ghex-application-window.c:1125
+msgid "There was an error saving the file to the path specified."
+msgstr "Faylı göstərilən yolda saxlayarkən xəta baş verdi."
 
-#: src/ghex-ui.xml.h:13
-msgid "Copy"
-msgstr "Köçür"
+#: src/ghex-application-window.c:1144
+msgid "An unknown error has occurred in attempting to reload the file you have just saved."
+msgstr "İndicə saxladığınız faylı yenidən yükləməyə çalışarkən naməlum xəta baş verdi."
 
-#: src/ghex-ui.xml.h:14
-msgid "Copy selection to clipboard"
-msgstr "Seçimi ara yaddaşa köçür"
+# src/ui.c:284
+#: src/ghex-application-window.c:1199
+msgid "Select a file to save buffer as"
+msgstr "Buferi saxlamaq üçün fayl seçin"
 
-# src/preferences.c:172
-#: src/ghex-ui.xml.h:15
-msgid "Cut"
-msgstr "Kəs"
+#. Translators: %s here is the filename the user is being asked to
+#. * confirm whether they want to revert.
+#: src/ghex-application-window.c:1264
+#, c-format
+msgid "Are you sure you want to revert %s?"
+msgstr "%s faylını əvvəlki halına qaytarmaq istədiyinizə əminsiniz?"
 
-#: src/ghex-ui.xml.h:16
-msgid "Cut selection"
-msgstr "Seçiləni kəs"
+#: src/ghex-application-window.c:1269
+msgid ""
+"Your changes will be lost.\n"
+"This action cannot be undone."
+msgstr ""
+"Dəyişiklikləriniz itəcək.\n"
+"Bu gedişat geri qaytarıla bilməz."
 
-#: src/ghex-ui.xml.h:17
-msgid "E_xit"
-msgstr "Çı_x"
+#: src/ghex-application-window.c:1273 src/ghex-application-window.ui.in:39
+msgid "_Revert"
+msgstr "_Geri qaytar"
 
-#: src/ghex-ui.xml.h:18
-msgid "Exit"
-msgstr "Çıx"
+# src/ui.c:251
+#: src/ghex-application-window.c:1363
+msgid "Select a file to open"
+msgstr "Açılacaq faylı seçin"
 
-#: src/ghex-ui.xml.h:19
-msgid "Exit the program"
-msgstr "Proqramdan çıx"
+#: src/ghex-application-window.c:1471
+#, c-format
+msgid ""
+"Sorry, but help could not be opened.\n"
+"\n"
+"Various attempts were made to locate the help documentation unsuccessfully.\n"
+"\n"
+"Please ensure the application was properly installed.\n"
+"\n"
+"The specific error message is:\n"
+"\n"
+"%s"
+msgstr ""
+"Təəssüf ki, köməyi açmaq mümkün olmadı.\n"
+"\n"
+"Kömək sənədlərini tapmaq üçün edilən müxtəlif cəhdlər uğursuz oldu.\n"
+"\n"
+"Tətbiqin düzgün quraşdırıldığını yoxlayın.\n"
+"\n"
+"Konkret xəta mesajı belədir:\n"
+"\n"
+"%s"
 
-# src/ui.c:57
-#: src/ghex-ui.xml.h:20
-msgid "Export data to HTML source"
-msgstr "Mə'lumatı HTML mənbə faylı kimi ixrac et"
+#: src/ghex-application-window.c:1668
+#, c-format
+msgid "Offset: <tt>0x%lX</tt>; <tt>0x%lX</tt> bytes from <tt>0x%lX</tt> to <tt>0x%lX</tt> selected"
+msgstr "Ofset: <tt>0x%lX</tt>; <tt>0x%lX</tt> bayt seçilib (<tt>0x%lX</tt> – <tt>0x%lX</tt>)"
 
-# src/ui.c:57
-#: src/ghex-ui.xml.h:21
-msgid "Export to HTML..."
-msgstr "_HTML olaraq ixrac et..."
+#: src/ghex-application-window.c:1671
+#, c-format
+msgid "Offset: <tt>0x%lX</tt>"
+msgstr "Ofset: <tt>0x%lX</tt>"
 
-# src/findreplace.c:83
-#: src/ghex-ui.xml.h:22
-msgid "Find"
-msgstr "Tap"
+#: src/ghex-application-window.c:1678
+#, c-format
+msgid "Offset: <tt>%ld</tt>; <tt>%ld</tt> bytes from <tt>%ld</tt> to <tt>%ld</tt> selected"
+msgstr "Ofset: <tt>%ld</tt>; <tt>%ld</tt> bayt seçilib (<tt>%ld</tt> – <tt>%ld</tt>)"
 
-# src/hex-document-ui.c:74
-#: src/ghex-ui.xml.h:23
-msgid "Goto Byte"
-msgstr "Bayt'a Get"
+# src/main.c:191
+#: src/ghex-application-window.c:1681
+#, c-format
+msgid "Offset: <tt>%ld</tt>"
+msgstr "Ofset: <tt>%ld</tt>"
 
-# src/hex-document-ui.c:53
-#: src/ghex-ui.xml.h:24
-msgid "Group data by 16 bits"
-msgstr "16 bitlik gruplanmış  mə'lumat"
+#. Weird rendering if you don't put the space at the start
+#: src/ghex-application-window.c:1689
+#, c-format
+msgid " <sub>HEX</sub> Offset: <tt>0x%lX</tt>; <tt>0x%lX</tt> bytes from <tt>0x%lX</tt> to <tt>0x%lX</tt> selected <sub>DEC</sub> Offset: <tt>%ld</tt>; <tt>%ld</tt> bytes from <tt>%ld</tt> to <tt>%ld</tt> selected"
+msgstr " <sub>HEX</sub> Ofset: <tt>0x%lX</tt>; <tt>0x%lX</tt> bayt seçilib (<tt>0x%lX</tt> – <tt>0x%lX</tt>) <sub>DEC</sub> Ofset: <tt>%ld</tt>; <tt>%ld</tt> bayt seçilib (<tt>%ld</tt> – <tt>%ld</tt>)"
 
-# src/hex-document-ui.c:55
-#: src/ghex-ui.xml.h:25
-msgid "Group data by 32 bits"
-msgstr "32 bitlik gruplanmış mə'lumat"
+#: src/ghex-application-window.c:1693
+#, c-format
+msgid " <sub>HEX</sub> Offset: <tt>0x%lX</tt> <sub>DEC</sub> Offset: <tt>%ld</tt>"
+msgstr " <sub>HEX</sub> Ofset: <tt>0x%lX</tt> <sub>DEC</sub> Ofset: <tt>%ld</tt>"
 
-# src/hex-document-ui.c:51
-#: src/ghex-ui.xml.h:26
-msgid "Group data by 8 bits"
-msgstr "8 bitlik gruplanmış mə'lumat"
+#: src/ghex-application-window.c:2540
+msgid ""
+"You are attempting to open a file 1GB or larger.\n"
+"\n"
+"This can make GHex and your machine unstable as the file will be loaded into memory, using the active backend.\n"
+"\n"
+"Are you sure you want to proceed?\n"
+"\n"
+"This message will not be shown again for the remainder of this GHex session.\n"
+"\n"
+"To avoid this message from appearing, try using a different buffer backend."
+msgstr ""
+"1 GB və ya daha böyük fayl açmağa çalışırsınız.\n"
+"\n"
+"Fayl aktiv arxa ucla yaddaşa yüklənəcəyi üçün bu, GHex-in və kompüterinizin işini qeyri-sabit edə bilər.\n"
+"\n"
+"Davam etmək istədiyinizə əminsiniz?\n"
+"\n"
+"Bu mesaj GHex-in bu seansı boyunca bir daha göstərilməyəcək.\n"
+"\n"
+"Bu mesajın çıxmaması üçün başqa bufer arxa ucundan istifadə etməyə çalışın."
 
-#: src/ghex-ui.xml.h:27
-msgid "Help Chat"
-msgstr "Yardım Çatı"
+#: src/ghex-application-window.c:2598
+msgid "There was an error reading the file."
+msgstr "Faylı oxuyarkən xəta baş verdi."
 
-#: src/ghex-ui.xml.h:28
-msgid "Help on this application"
-msgstr "Bu proqram haqqında yardım"
+#: src/ghex-application-window.c:2659
+msgid "There was an error loading the requested file. The file either no longer exists, is inaccessible, or you may not have permission to access the file."
+msgstr "Tələb olunan faylı yükləyərkən xəta baş verdi. Fayl artıq mövcud deyil, ona giriş yoxdur və ya sizin girişə icazəniz çatmır."
 
-# src/hex-document-ui.c:78
-#: src/ghex-ui.xml.h:29
-msgid "Insert Mode"
-msgstr "Araya Yazma Modu"
+#: src/ghex-application-window.ui.in:31
+msgid "_New Window"
+msgstr "_Yeni pəncərə"
 
-# src/hex-document-ui.c:78
-#: src/ghex-ui.xml.h:30
-msgid "Insert/overwrite data"
-msgstr "Mə'lumatı araya/üzərinə yaz"
-
-# src/hex-document-ui.c:74
-#: src/ghex-ui.xml.h:31
-msgid "Jump to a certain position"
-msgstr "Müəyyən bir yerə get"
-
-# src/ui.c:110
-#: src/ghex-ui.xml.h:32
-#: src/ui.c:66
-msgid "Longwords"
-msgstr "Uzun Kəlmələr"
-
-#: src/ghex-ui.xml.h:33
-msgid "Open"
-msgstr "Aç"
-
-#: src/ghex-ui.xml.h:34
-msgid "Open a file"
-msgstr "Bir fayl aç"
-
-# src/ui.c:75
-#: src/ghex-ui.xml.h:35
-msgid "Open base conversion dialog"
-msgstr "Təməl çevirmə dialogu pencərəsini aç"
-
-# src/hex-document.c:707
-#: src/ghex-ui.xml.h:36
-msgid "Paste"
-msgstr "Yapışdır"
-
-#: src/ghex-ui.xml.h:37
-msgid "Paste data from clipboard"
-msgstr "mə'lumatı ara yaddaşdan yapışdır"
-
-#: src/ghex-ui.xml.h:38
-msgid "Preferences"
-msgstr "Seçənəklər"
-
-# src/ui.c:61
-#: src/ghex-ui.xml.h:39
-msgid "Preview printed data"
-msgstr "Yazılacağ mə'lumatı göstər"
+#: src/ghex-application-window.ui.in:35
+msgid "Save _As"
+msgstr "_Fərqli saxla"
 
 # src/preferences.c:361
-#: src/ghex-ui.xml.h:40
-msgid "Print"
-msgstr "Çap Et"
+#: src/ghex-application-window.ui.in:46
+msgid "_Print"
+msgstr "_Çap et"
 
 # src/ui.c:61
-#: src/ghex-ui.xml.h:41
-msgid "Print Previe_w..."
-msgstr "Çap _Etmə Nümayişi..."
+#: src/ghex-application-window.ui.in:50
+msgid "Print Previe_w"
+msgstr "_Çapa önbaxış"
 
-# src/ui.c:61
-#: src/ghex-ui.xml.h:42
-msgid "Print Preview..."
-msgstr "Çap Etmə Nümayişi ..."
+# src/findreplace.c:165
+#: src/ghex-application-window.ui.in:58
+msgid "Find and _Replace"
+msgstr "Tap və _əvəz et"
 
-#: src/ghex-ui.xml.h:43
-msgid "Print the current file"
-msgstr "Hazırkı faylı çap et"
+#: src/ghex-application-window.ui.in:62
+msgid "_Jump to Byte"
+msgstr "_Bayta keç"
 
-#: src/ghex-ui.xml.h:44
-msgid "Redo"
-msgstr "Yenidən Et"
-
-#: src/ghex-ui.xml.h:45
-msgid "Redo the undone action"
-msgstr "Geri alınan əməlliyatı yenidən et"
-
-# src/hex-document-ui.c:89
-#: src/ghex-ui.xml.h:46
-msgid "Remove View"
-msgstr "Görünüşü Sil"
-
-# src/hex-document-ui.c:90
-#: src/ghex-ui.xml.h:47
-msgid "Remove the current view of the buffer"
-msgstr "Aktiv görüntüşü ara yaddaşdan sil"
-
-# src/findreplace.c:141
-#: src/ghex-ui.xml.h:49
-msgid "Replace a string"
-msgstr "Qatarı dəyişdir"
-
-#: src/ghex-ui.xml.h:50
-msgid "Revert"
-msgstr "Çevir"
-
-#: src/ghex-ui.xml.h:51
-msgid "Revert to a saved version of the file"
-msgstr "Faylın qeyd edilmiş şəklinə keç"
-
-#: src/ghex-ui.xml.h:52
-msgid "Save"
-msgstr "Qeyd Et"
-
-#: src/ghex-ui.xml.h:53
-msgid "Save As"
-msgstr "Fərqli Qeyd Et"
-
-#: src/ghex-ui.xml.h:54
-msgid "Save As _HTML..."
-msgstr "_HTML Olaraq Qeyd Et"
-
-#: src/ghex-ui.xml.h:55
-msgid "Save _As..."
-msgstr "Fərqli _Qeyd Et..."
-
-#: src/ghex-ui.xml.h:56
-msgid "Save the current file"
-msgstr "Hazırkı faylı qeyd et"
-
-# src/hex-document-ui.c:90
-#: src/ghex-ui.xml.h:57
-msgid "Save the current file with a different name"
-msgstr "Hazırkı faylı fərqli adla qeyd et"
-
-# src/findreplace.c:67
-#: src/ghex-ui.xml.h:58
-msgid "Search for a string"
-msgstr "Qatarı tap"
-
-# src/ui.c:77
-#: src/ghex-ui.xml.h:59
-msgid "Show the character table"
-msgstr "Xarakter lövhəsini göstər"
-
-#: src/ghex-ui.xml.h:60
-msgid "Undo"
-msgstr "Geri al"
-
-#: src/ghex-ui.xml.h:61
-msgid "Undo the last action"
-msgstr "Son əməliyyatı geri al"
-
-# src/ui.c:109
-#: src/ghex-ui.xml.h:62
-#: src/ui.c:65
-msgid "Words"
-msgstr "Kəlmələr"
-
-#: src/ghex-ui.xml.h:63
-msgid "_About"
-msgstr "_Haqqında"
-
-# src/hex-document-ui.c:87
-#: src/ghex-ui.xml.h:64
-msgid "_Add View"
-msgstr "_Görünüş Əlavə Et"
-
-# src/converter.c:44
-#: src/ghex-ui.xml.h:65
-msgid "_Base Converter"
-msgstr "_Baza Dönüşdürücüsü"
-
-# src/hex-document-ui.c:50
-#: src/ghex-ui.xml.h:66
-msgid "_Bytes"
-msgstr "_Baytlar"
-
-#: src/ghex-ui.xml.h:67
-msgid "_Close"
-msgstr "_bağla"
-
-#: src/ghex-ui.xml.h:68
-msgid "_Contents"
-msgstr "_Məzmun"
-
-#: src/ghex-ui.xml.h:69
-msgid "_Copy"
-msgstr "_Köçür"
+#: src/ghex-application-window.ui.in:66
+msgid "_Marks"
+msgstr "İ_şarələr"
 
 # src/preferences.c:188
-#: src/ghex-ui.xml.h:70
+#: src/ghex-application-window.ui.in:76
 msgid "_Edit"
-msgstr "_Düzəlt"
+msgstr "_Redaktə et"
 
-#: src/ghex-ui.xml.h:71
-msgid "_File"
-msgstr "_Fayl"
-
-#: src/ghex-ui.xml.h:72
-msgid "_Find"
-msgstr "_Axtar"
-
-# src/hex-document-ui.c:74
-#: src/ghex-ui.xml.h:73
-msgid "_Goto Byte..."
-msgstr "_Bayt'a Get..."
-
-# src/hex-document-ui.c:81
-#: src/ghex-ui.xml.h:74
-msgid "_Group Data As"
-msgstr "_Mə'lumatı ... şəklində grupla"
-
-# src/chartable.c:90 src/converter.c:73
-#: src/ghex-ui.xml.h:75
-msgid "_Help"
-msgstr "_Yardım"
-
-# src/hex-document-ui.c:78
-#: src/ghex-ui.xml.h:76
-msgid "_Insert Mode"
-msgstr "_Araya Yazma Modu"
-
-# src/hex-document-ui.c:54
-#: src/ghex-ui.xml.h:77
-msgid "_Longwords"
-msgstr "_Uzun Kəlmələr"
-
-#: src/ghex-ui.xml.h:78
-msgid "_Open..."
-msgstr "_Aç..."
+#: src/ghex-application-window.ui.in:78
+msgid "_Copy Special"
+msgstr "_Xüsusi kopyala"
 
 # src/hex-document.c:707
-#: src/ghex-ui.xml.h:79
+#: src/ghex-application-window.ui.in:82
+msgid "_Paste Special"
+msgstr "_Xüsusi yapışdır"
+
+# src/hex-document-ui.c:81
+#: src/ghex-application-window.ui.in:86
+msgid "G_roup Data As"
+msgstr "Verilənləri _qruplaşdır"
+
+# src/hex-document-ui.c:50
+#: src/ghex-application-window.ui.in:88
+msgid "_Bytes (8-bit)"
+msgstr "_Bayt (8 bit)"
+
+#: src/ghex-application-window.ui.in:94
+msgid "_Words (16-bit)"
+msgstr "_Söz (16 bit)"
+
+# src/hex-document-ui.c:54
+#: src/ghex-application-window.ui.in:99
+msgid "_Longwords (32-bit)"
+msgstr "_Uzun söz (32 bit)"
+
+#: src/ghex-application-window.ui.in:104
+msgid "_Quadwords (64-bit)"
+msgstr "_Dördlü söz (64 bit)"
+
+#: src/ghex-application-window.ui.in:113
+msgid "_Tools"
+msgstr "_Alətlər"
+
+# src/chartable.c:97
+#: src/ghex-application-window.ui.in:115
+msgid "_Character Table"
+msgstr "_Simvol cədvəli"
+
+# src/converter.c:44
+#: src/ghex-application-window.ui.in:119
+msgid "_Base Converter"
+msgstr "_Say sistemi çeviricisi"
+
+#: src/ghex-application-window.ui.in:128
+msgid "_Keyboard Shortcuts"
+msgstr "_Klaviatura qısayolları"
+
+#: src/ghex-application-window.ui.in:133
+msgid "_Preferences"
+msgstr "_Seçimlər"
+
+# src/chartable.c:90 src/converter.c:73
+#: src/ghex-application-window.ui.in:138
+msgid "_Help"
+msgstr "_Kömək"
+
+#: src/ghex-application-window.ui.in:143
+msgid "_About GHex"
+msgstr "GHex _haqqında"
+
+# src/ui.c:543
+#: src/ghex-application-window.ui.in:172
+msgid "Open a file for hex editing"
+msgstr "Onaltılıq redaktə üçün fayl aç"
+
+#: src/ghex-application-window.ui.in:175
+msgid "_Open"
+msgstr "_Aç"
+
+#: src/ghex-application-window.ui.in:187 src/help-overlay.ui:19
+msgid "New blank hex buffer"
+msgstr "Yeni boş onaltılıq bufer"
+
+#: src/ghex-application-window.ui.in:196
+msgid "Main Menu"
+msgstr "Əsas menyu"
+
+#: src/ghex-application-window.ui.in:198
+msgid "Main menu"
+msgstr "Əsas menyu"
+
+#: src/ghex-application-window.ui.in:208
+msgid "Find a string in the hex document"
+msgstr "Onaltılıq sənəddə sətir tap"
+
+#: src/ghex-application-window.ui.in:217
+msgid "Save document"
+msgstr "Sənədi saxla"
+
+#: src/ghex-application-window.ui.in:225
+msgid "No File Loaded"
+msgstr "Fayl yüklənməyib"
+
+#: src/ghex-application-window.ui.in:228
+msgid ""
+"• Press the Open button\n"
+"• Press Ctrl+T to start a new document\n"
+"• Press Ctrl+O to browse for a document\n"
+"\n"
+"Or, press Ctrl+W to close the window."
+msgstr ""
+"• “Aç” düyməsini basın\n"
+"• Yeni sənəd başlatmaq üçün Ctrl+T basın\n"
+"• Sənəd seçmək üçün Ctrl+O basın\n"
+"\n"
+"Və ya pəncərəni bağlamaq üçün Ctrl+W basın."
+
+#: src/ghex-application-window.ui.in:317
+msgid "Toggle insert mode (add data to file rather than replace existing data)"
+msgstr "Daxiletmə rejimini aç/bağla (mövcud verilənləri əvəz etmək yerinə fayla əlavə et)"
+
+#: src/ghex-application-window.ui.in:329
+msgid "Toggle a pane showing various numeric conversions"
+msgstr "Müxtəlif ədəd çevirmələrini göstərən paneli aç/bağla"
+
+#: src/gtkhex.ui:23
+msgid "Automatic geometry"
+msgstr "Avtomatik həndəsə"
+
+# src/chartable.c:97
+#: src/gtkhex.ui:33
+msgid "Characters per line:"
+msgstr "Sətirdəki simvollar:"
+
+#: src/gtkhex.ui:62
+msgid "_Undo"
+msgstr "_Geri qaytar"
+
+#: src/gtkhex.ui:66
+msgid "_Redo"
+msgstr "_Təkrarla"
+
+#: src/gtkhex.ui:72
+msgid "Cu_t"
+msgstr "_Kəs"
+
+#: src/gtkhex.ui:76 src/paste-special.c:450
+msgid "_Copy"
+msgstr "_Kopyala"
+
+# src/hex-document.c:707
+#: src/gtkhex.ui:80 src/paste-special.ui:47
 msgid "_Paste"
 msgstr "_Yapışdır"
 
-#: src/ghex-ui.xml.h:80
-msgid "_Preferences"
-msgstr "_Qurğular"
+#: src/gtkhex.ui:86
+msgid "_Geometry"
+msgstr "_Həndəsə"
 
-# src/preferences.c:361
-#: src/ghex-ui.xml.h:81
-msgid "_Print"
-msgstr "_Çap Et"
-
-#: src/ghex-ui.xml.h:82
-msgid "_Redo"
-msgstr "_Yenidən Et"
-
-# src/hex-document-ui.c:89
-#: src/ghex-ui.xml.h:83
-msgid "_Remove View"
-msgstr "_Görünüşü Sil"
-
-#: src/ghex-ui.xml.h:85
-msgid "_Revert"
-msgstr "_Çevir"
-
-#: src/ghex-ui.xml.h:86
-msgid "_Save"
-msgstr "_Qeyd Et"
-
-#: src/ghex-ui.xml.h:87
-msgid "_Undo"
-msgstr "_Geri Al"
-
-#: src/ghex-ui.xml.h:88
-msgid "_View"
-msgstr "_Görünüş"
-
-#: src/ghex-ui.xml.h:89
-msgid "_Windows"
-msgstr "_Pəncələr"
-
-# src/hex-document-ui.c:52
-#: src/ghex-ui.xml.h:90
-msgid "_Words"
-msgstr "_Kəlmələr"
-
-# src/chartable.c:90 src/converter.c:73
-#: src/ghex-window.c:438
-#: src/ghex-window.c:816
-msgid "GHex"
-msgstr "GHex"
-
-# src/main.c:191
-#: src/ghex-window.c:571
-#, c-format
-msgid "Offset: %s"
-msgstr "Ofset: %s"
-
-# src/ui.c:495
-#: src/ghex-window.c:770
-#, c-format
-msgid "Activate file %s"
-msgstr "%s Faylını fəallaşdır"
-
-#: src/ghex-window.c:812
-#, c-format
-msgid "GHex - %s"
-msgstr "GHex - %s"
-
-# src/ui.c:284
-#: src/ghex-window.c:944
-msgid "Select a file to save buffer as"
-msgstr "Ara yaddaşı qeyd etmək üçün fayl seçin"
-
-# src/main.c:51
-#: src/ghex-window.c:974
-#, c-format
-msgid "File %s exists.\n"
-"Do you want to overwrite it?"
-msgstr "%s faylı onsuzda mövcuddur.\n"
-"Üstündən yazmaq istəyirsiniz?"
-
-# src/ui.c:230 src/ui.c:534
-#: src/ghex-window.c:1009
-#: src/ui.c:356
-#, c-format
-msgid "Saved buffer to file %s"
-msgstr "Ara yaddaş %s adlı fayla qeyd edildi"
-
-# src/ui.c:226 src/ui.c:539
-#: src/ghex-window.c:1015
-msgid "Error saving file!"
-msgstr "Faylı qeyd etmə xətası!"
+#: src/help-overlay.ui:14
+msgid "Files"
+msgstr "Fayllar"
 
 # src/ui.c:543
-#: src/ghex-window.c:1021
-msgid "Can't open file for writing!"
-msgstr "Faylı yazmag üçün aça bilmirəm!"
+#: src/help-overlay.ui:26
+msgid "Open a file for editing"
+msgstr "Redaktə üçün fayl aç"
 
-# src/main.c:51
-#: src/ghex-window.c:1048
-#, c-format
-msgid "File %s has changed since last save.\n"
-"Do you want to save changes?"
-msgstr "%s faylında dəyişikliklər oldu.\n"
-"Dəyişikliklər qeyd edilsinmi?"
+#: src/help-overlay.ui:33
+msgid "Save file"
+msgstr "Faylı saxla"
 
-#: src/ghex-window.c:1058
-msgid "Do_n't save"
-msgstr "Qeyd e_tmə"
+#: src/help-overlay.ui:40
+msgid "Save as"
+msgstr "Fərqli saxla"
 
-#: src/ghex-window.c:1078
-#: src/ui.c:344
-msgid "You don't have the permissions to save the file!"
-msgstr "Faylı geyd etməyə səlahiyyətləriniz yoxdur!"
+#: src/help-overlay.ui:47
+msgid "Close tab"
+msgstr "Vərəqəni bağla"
 
-# src/ui.c:226 src/ui.c:539
-#: src/ghex-window.c:1082
-#: src/ui.c:349
-msgid "An error occured while saving file!"
-msgstr "Faylı qeyd edilirkən xəta yarandı!"
+#: src/help-overlay.ui:54
+msgid "Print the hex file"
+msgstr "Onaltılıq faylı çap et"
+
+#: src/help-overlay.ui:63
+msgid "Undo and Redo"
+msgstr "Geri qaytar və təkrarla"
+
+#: src/help-overlay.ui:68
+msgid "Undo"
+msgstr "Geri qaytar"
+
+#: src/help-overlay.ui:75
+msgid "Redo"
+msgstr "Təkrarla"
+
+# src/findreplace.c:165
+#: src/help-overlay.ui:84
+msgid "Find and Replace"
+msgstr "Tap və əvəz et"
+
+# src/findreplace.c:83
+#: src/help-overlay.ui:89
+msgid "Find"
+msgstr "Tap"
+
+#: src/help-overlay.ui:96
+msgid "Find and replace"
+msgstr "Tap və əvəz et"
+
+#: src/help-overlay.ui:105
+msgid "Marks"
+msgstr "İşarələr"
+
+#: src/help-overlay.ui:110
+msgid "Marks dialog"
+msgstr "İşarələr pəncərəsi"
+
+#: src/help-overlay.ui:117
+msgid "Activate mark (0-9)"
+msgstr "İşarəni aktivləşdir (0-9)"
+
+#: src/help-overlay.ui:126
+msgid "Clipboard"
+msgstr "Mübadilə buferi"
+
+#: src/help-overlay.ui:131
+msgid "Copy"
+msgstr "Kopyala"
+
+# src/preferences.c:172
+#: src/help-overlay.ui:138
+msgid "Cut"
+msgstr "Kəs"
 
 # src/hex-document.c:707
-#: src/hex-document.c:746
+#: src/help-overlay.ui:145
+msgid "Paste"
+msgstr "Yapışdır"
+
+#: src/help-overlay.ui:152
+msgid "Copy special"
+msgstr "Xüsusi kopyala"
+
+#: src/help-overlay.ui:159
+msgid "Paste special"
+msgstr "Xüsusi yapışdır"
+
+#: src/help-overlay.ui:168
+msgid "Navigation"
+msgstr "Naviqasiya"
+
+#: src/help-overlay.ui:173
+msgid "Toggle left (hex) display"
+msgstr "Sol (onaltılıq) görünüşü aç/bağla"
+
+#: src/help-overlay.ui:180
+msgid "Toggle right (ASCII) display"
+msgstr "Sağ (ASCII) görünüşü aç/bağla"
+
+#: src/help-overlay.ui:187
+msgid "Switch to previous tab"
+msgstr "Əvvəlki vərəqəyə keç"
+
+#: src/help-overlay.ui:194
+msgid "Switch to next tab"
+msgstr "Növbəti vərəqəyə keç"
+
+#: src/help-overlay.ui:201
+msgid "Jump to byte"
+msgstr "Bayta keç"
+
+#: src/help-overlay.ui:208
+msgid "Move to beginning of document"
+msgstr "Sənədin əvvəlinə keç"
+
+#: src/help-overlay.ui:215
+msgid "Move to end of document"
+msgstr "Sənədin sonuna keç"
+
+#: src/help-overlay.ui:224
+msgid "General"
+msgstr "Ümumi"
+
+#: src/help-overlay.ui:229
+msgid "New window"
+msgstr "Yeni pəncərə"
+
+#: src/help-overlay.ui:236
+msgid "Show help"
+msgstr "Köməyi göstər"
+
+#: src/help-overlay.ui:243
+msgid "Show preferences"
+msgstr "Seçimləri göstər"
+
+# src/hex-document-ui.c:78
+#: src/help-overlay.ui:250
+msgid "Toggle insert mode"
+msgstr "Daxiletmə rejimini aç/bağla"
+
+#: src/hex-buffer-direct.c:42 src/hex-buffer-mmap.c:50
+msgid "The file appears to have an invalid path."
+msgstr "Faylın yolu yararsız görünür."
+
+# src/main.c:191
+#. Translators:  the first '%s' is the blurb indicating some kind of an
+#. * error has occurred (eg, 'An error has occurred', and the the 2nd '%s'
+#. * is the standard error message that will be reported from the system
+#. * (eg, 'No such file or directory').
+#: src/hex-buffer-direct.c:143 src/hex-buffer-mmap.c:177
+#, c-format
+msgid "%s: %s"
+msgstr "%s: %s"
+
+#: src/hex-buffer-direct.c:193
+msgid "Failed to read data from file."
+msgstr "Fayldan verilənləri oxumaq mümkün olmadı."
+
+#: src/hex-buffer-direct.c:212 src/hex-buffer-mmap.c:610
+msgid "Unable to retrieve file or directory information"
+msgstr "Fayl və ya kataloq məlumatını almaq mümkün olmadı"
+
+#: src/hex-buffer-direct.c:221 src/hex-buffer-mmap.c:619
+msgid "Unable to create file"
+msgstr "Fayl yaratmaq mümkün olmadı"
+
+#: src/hex-buffer-direct.c:230
+msgid "Not a regular file or block device"
+msgstr "Adi fayl və ya blok cihazı deyil"
+
+# src/ui.c:543
+#: src/hex-buffer-direct.c:240 src/hex-buffer-mmap.c:638
+msgid "Unable to open file for reading"
+msgstr "Faylı oxumaq üçün açmaq mümkün olmadı"
+
+#: src/hex-buffer-direct.c:404
+msgid "Unable to read file"
+msgstr "Faylı oxumaq mümkün olmadı"
+
+#: src/hex-buffer-direct.c:417
+msgid "Error attempting to read block device"
+msgstr "Blok cihazını oxumağa çalışarkən xəta"
+
+#: src/hex-buffer-direct.c:532
+msgid "With direct-write mode, you cannot save a file to a path other than its originating path"
+msgstr "Birbaşa yazma rejimində faylı ilkin yolundan başqa yola saxlamaq olmur"
+
+#: src/hex-buffer-direct.c:557
+msgid "Error writing changes to file"
+msgstr "Dəyişiklikləri fayla yazarkən xəta"
+
+#: src/hex-buffer-mmap.c:328
+#, c-format
+msgid "Could not adjust %s from %lu to %lu bytes"
+msgstr "%s ölçüsünü %lu baytdan %lu bayta dəyişmək mümkün olmadı"
+
+#: src/hex-buffer-mmap.c:377 src/hex-buffer-mmap.c:396
+#, c-format
+msgid "Fatal error: Memory mapping of file (%lu bytes, fd %d) failed"
+msgstr "Kritik xəta: faylın yaddaşa bağlanması (%lu bayt, fd %d) uğursuz oldu"
+
+#: src/hex-buffer-mmap.c:628
+msgid "Not a regular file"
+msgstr "Adi fayl deyil"
+
+#: src/hex-buffer-mmap.c:669
+msgid "Failed to open temporary file."
+msgstr "Müvəqqəti faylı açmaq mümkün olmadı."
+
+# src/ui.c:226 src/ui.c:539
+#: src/hex-buffer-mmap.c:708
+msgid "Error reading file"
+msgstr "Faylı oxuyarkən xəta"
+
+#: src/hex-buffer-mmap.c:724
+msgid "An error has occurred"
+msgstr "Xəta baş verdi"
+
+#: src/hex-dialog.c:70
+msgid "Signed 8 bit:"
+msgstr "İşarəli 8 bit:"
+
+#: src/hex-dialog.c:71
+msgid "Unsigned 8 bit:"
+msgstr "İşarəsiz 8 bit:"
+
+#: src/hex-dialog.c:72
+msgid "Signed 16 bit:"
+msgstr "İşarəli 16 bit:"
+
+#: src/hex-dialog.c:73
+msgid "Unsigned 16 bit:"
+msgstr "İşarəsiz 16 bit:"
+
+#: src/hex-dialog.c:74
+msgid "Signed 32 bit:"
+msgstr "İşarəli 32 bit:"
+
+#: src/hex-dialog.c:75
+msgid "Unsigned 32 bit:"
+msgstr "İşarəsiz 32 bit:"
+
+#: src/hex-dialog.c:76
+msgid "Signed 64 bit:"
+msgstr "İşarəli 64 bit:"
+
+#: src/hex-dialog.c:77
+msgid "Unsigned 64 bit:"
+msgstr "İşarəsiz 64 bit:"
+
+#: src/hex-dialog.c:78
+msgid "Float 32 bit:"
+msgstr "Kəsr 32 bit:"
+
+#: src/hex-dialog.c:79
+msgid "Float 64 bit:"
+msgstr "Kəsr 64 bit:"
+
+# src/preferences.c:166
+#: src/hex-dialog.c:80
+msgid "Hexadecimal:"
+msgstr "Onaltılıq:"
+
+# src/chartable.c:91
+#: src/hex-dialog.c:81
+msgid "Octal:"
+msgstr "Səkkizlik:"
+
+# src/chartable.c:91 src/converter.c:53
+#: src/hex-dialog.c:82
+msgid "Binary:"
+msgstr "İkilik:"
+
+#: src/hex-dialog.c:201
+msgid "Show little endian decoding"
+msgstr "“Little endian” açılışını göstər"
+
+#: src/hex-dialog.c:207
+msgid "Show unsigned and float as hexadecimal"
+msgstr "İşarəsiz və kəsr ədədləri onaltılıq göstər"
+
+#: src/hex-dialog.c:213
+msgid "Stream Length:"
+msgstr "Axının uzunluğu:"
+
+# src/hex-document.c:707
+#: src/hex-document.c:1202
+#, c-format
 msgid "Page"
 msgstr "Səhifə"
 
 # src/hex-document.c:713 src/hex-document.c:814
-#: src/hex-document.c:752
-#: src/hex-document.c:877
+#: src/hex-document.c:1208 src/hex-document.c:1311
+#, c-format
 msgid "Hex dump generated by"
-msgstr "Onaltılıq yekunu yaradan"
-
-# src/ui.c:57
-#: src/hex-document.c:762
-msgid "Saving to HTML..."
-msgstr "HTML olaraq qeyd edilir..."
+msgstr "Onaltılıq çıxışı yaradan:"
 
 # src/hex-document.c:737
-#: src/hex-document.c:800
+#: src/hex-document.c:1234
+#, c-format
 msgid "Previous page"
 msgstr "Əvvəlki səhifə"
 
 # src/hex-document.c:752
-#: src/hex-document.c:815
-msgid "Next page"
-msgstr "Sonraki səhifə"
-
-# src/ui.c:200
-#: src/main.c:49
-msgid "The gnome binary editor"
-msgstr "Gnome ikili editoru"
-
-#: src/main.c:64
-msgid "Could not initialize Bonobo!\n"
-msgstr "Bonobo başladıla bilmir!\n"
-
-#: src/main.c:88
-#: src/main.c:101
+#: src/hex-document.c:1249
 #, c-format
-msgid "Invalid geometry string \"%s\"\n"
-msgstr "Geçərsiz həndəsə qatarı \"%s\"\n"
+msgid "Next page"
+msgstr "Növbəti səhifə"
 
-#: src/preferences.c:94
-msgid "GHex Preferences"
-msgstr "GHex Seçənəkləri"
+#: src/hex-info-bar.c:207
+msgid "File Has Changed on Disk"
+msgstr "Fayl diskdə dəyişdirildi"
 
-# src/preferences.c:132
-#: src/preferences.c:126
-msgid "_Maximum number of undo levels:"
-msgstr "_Maksimal geri alma səviyyəsi:"
+#: src/hex-info-bar.c:211
+msgid "The file has been changed by another program."
+msgstr "Fayl başqa proqram tərəfindən dəyişdirilib."
 
-# src/preferences.c:54
-#: src/preferences.c:146
-msgid "Undo levels"
-msgstr "Geri alma səviyyəsi"
+#: src/hex-info-bar.ui:69
+msgid "_Discard Changes and Reload"
+msgstr "Dəyişiklikləri _ləğv et və yenidən yüklə"
 
-# src/preferences.c:132
-#: src/preferences.c:146
-msgid "Select maximum number of undo levels"
-msgstr "Maksimal geri alma səviyyəsini seçin"
+#: src/jump-dialog.ui:35
+msgid "Jump to byte (enter offset):"
+msgstr "Bayta keç (ofseti daxil edin):"
 
-# src/preferences.c:147
-#: src/preferences.c:150
-msgid "Show cursor offset in statusbar as:"
-msgstr "Kursor ofsetini hal çubuğunda belə göstər:"
+#: src/jump-dialog.ui:44
+msgid "Enter the offset byte to jump to. The default is decimal format, but other format strings are supported such as hexadecimal format, if C-style notation using the '0x' prefix is used. If your string is not recognized, a dialog will be presented explaining the valid formats of strings accepted."
+msgstr "Keçmək istədiyiniz baytın ofsetini daxil edin. Standart format onluqdur, amma “0x” prefiksi ilə C üslublu yazılışdan istifadə olunarsa, onaltılıq kimi digər formatlar da dəstəklənir. Sətir tanınmasa, qəbul edilən yararlı formatları izah edən pəncərə göstəriləcək."
+
+#: src/jump-dialog.ui:49 src/mark-dialog.ui:110
+msgid "_Jump"
+msgstr "_Keç"
+
+#: src/jump-dialog.ui:55
+msgid "Jumps to the specified byte"
+msgstr "Göstərilən bayta keçir"
+
+#: src/jump-dialog.ui:65
+msgid "Closes the jump-to-byte pane"
+msgstr "Bayta keçmə panelini bağlayır"
+
+#: src/main.c:44
+msgid "Open a new window"
+msgstr "Yeni pəncərə aç"
+
+#: src/main.c:50
+msgid "Show the application version"
+msgstr "Tətbiqin versiyasını göstər"
+
+#: src/main.c:109
+#, c-format
+msgid "This is GHex, version %s\n"
+msgstr "Bu, GHex-in %s versiyasıdır\n"
+
+#: src/main.c:194
+msgid "GHex - A hex editor for the GNOME desktop"
+msgstr "GHex – GNOME iş masası üçün onaltılıq redaktor"
+
+#. Translators: this is meant to show a range of hex offset values.
+#. * eg, "0xAA - 0xFF"
+#: src/mark-dialog.c:125
+#, c-format
+msgid "0x%lX - 0x%lX"
+msgstr "0x%lX - 0x%lX"
+
+#: src/mark-dialog.ui:36
+msgid "Mark:"
+msgstr "İşarə:"
+
+#: src/mark-dialog.ui:50
+msgid "Select the desired mark to set, jump to, or delete"
+msgstr "Təyin etmək, keçmək və ya silmək üçün işarə seçin"
+
+#: src/mark-dialog.ui:58
+msgid "Optional custom color for the mark"
+msgstr "İşarə üçün istəyə bağlı fərdi rəng"
+
+#: src/mark-dialog.ui:74
+msgid "Pick a custom color for the mark, if desired."
+msgstr "İstəsəniz, işarə üçün fərdi rəng seçin."
+
+#: src/mark-dialog.ui:96
+msgid "_Set"
+msgstr "_Təyin et"
+
+#: src/mark-dialog.ui:103
+msgid "Set a mark on a byte or range of bytes"
+msgstr "Bayta və ya bayt aralığına işarə qoy"
+
+#: src/mark-dialog.ui:122
+msgid "Bring the cursor to the specified mark"
+msgstr "Kursoru göstərilən işarəyə gətir"
+
+#: src/mark-dialog.ui:129
+msgid "_Delete"
+msgstr "_Sil"
+
+#: src/mark-dialog.ui:141
+msgid "Delete the specified mark"
+msgstr "Göstərilən işarəni sil"
+
+#: src/mark-dialog.ui:153
+msgid "Closes the marks pane"
+msgstr "İşarələr panelini bağlayır"
+
+#: src/paste-special.c:224
+#, c-format
+msgid "Failed to paste. Unexpected end of text"
+msgstr "Yapışdırmaq mümkün olmadı. Mətn gözlənilmədən bitdi"
+
+#: src/paste-special.c:238
+#, c-format
+msgid "Failed to paste. The pasted string contains an invalid hex digit."
+msgstr "Yapışdırmaq mümkün olmadı. Yapışdırılan sətirdə yararsız onaltılıq rəqəm var."
+
+# src/findreplace.c:58 src/main.c:96
+#: src/paste-special.c:335
+msgid "GHex Paste Data"
+msgstr "GHex yapışdırma verilənləri"
+
+#: src/paste-special.c:452
+msgid "Copy Special"
+msgstr "Xüsusi kopyala"
+
+#: src/paste-special.c:557
+msgid "Plain text (as ASCII)"
+msgstr "Sadə mətn (ASCII kimi)"
+
+#: src/paste-special.c:574
+msgid "Plain text (Unicode)"
+msgstr "Sadə mətn (Unicode)"
+
+#: src/paste-special.c:578
+msgid "Plain text (as hex string representing bytes)"
+msgstr "Sadə mətn (baytları göstərən onaltılıq sətir kimi)"
+
+#: src/paste-special.ui:28
+msgid "Paste Special"
+msgstr "Xüsusi yapışdır"
+
+#: src/preferences.ui:28
+msgid "Preferences"
+msgstr "Seçimlər"
+
+# src/preferences.c:249
+#: src/preferences.ui:33
+msgid "Display"
+msgstr "Görünüş"
+
+#: src/preferences.ui:37
+msgid "Appearance"
+msgstr "Görünüş"
+
+# src/preferences.c:197
+#: src/preferences.ui:41
+msgid "Font"
+msgstr "Şrift"
+
+#: src/preferences.ui:53
+msgid "Dark mode"
+msgstr "Tünd rejim"
+
+#: src/preferences.ui:69
+msgid "Use system default"
+msgstr "Sistemin standartından istifadə et"
+
+# src/preferences.c:249
+#: src/preferences.ui:83
+msgid "Hex Display"
+msgstr "Onaltılıq görünüş"
+
+# src/hex-document-ui.c:81
+#: src/preferences.ui:87
+msgid "Group data as"
+msgstr "Verilənləri qruplaşdır"
+
+#: src/preferences.ui:94
+msgid "Bytes (8-bit)"
+msgstr "Bayt (8 bit)"
+
+#: src/preferences.ui:100
+msgid "Words (16-bit)"
+msgstr "Söz (16 bit)"
+
+# src/ui.c:110
+#: src/preferences.ui:106
+msgid "Longwords (32-bit)"
+msgstr "Uzun söz (32 bit)"
+
+#: src/preferences.ui:112
+msgid "Quadwords (64-bit)"
+msgstr "Dördlü söz (64 bit)"
+
+# src/preferences.c:183
+#: src/preferences.ui:122
+msgid "Show offsets column"
+msgstr "Ofset sütununu göstər"
+
+# src/preferences.c:249
+#: src/preferences.ui:134
+msgid "ASCII Display"
+msgstr "ASCII görünüşü"
+
+#: src/preferences.ui:137
+msgid "Display ASCII control characters"
+msgstr "ASCII idarəetmə simvollarını göstər"
+
+#: src/preferences.ui:147
+msgid "Status Bar"
+msgstr "Vəziyyət zolağı"
+
+#: src/preferences.ui:151
+msgid "Format offset as"
+msgstr "Ofsetin formatı"
 
 # src/preferences.c:166
-#: src/preferences.c:169
+#: src/preferences.ui:158
 msgid "Hexadecimal"
 msgstr "Onaltılıq"
 
-# src/preferences.c:172
-#: src/preferences.c:175
-msgid "Custom"
-msgstr "Şəxsi"
-
-#: src/preferences.c:187
-msgid "Enter the cursor offset format"
-msgstr "Kursor ofset formatını girin"
-
-#: src/preferences.c:188
-msgid "Select the cursor offset format"
-msgstr "Kursor ofset formatını seçin"
-
-# src/preferences.c:183
-#. show offsets check button
-#: src/preferences.c:198
-msgid "Show offsets column"
-msgstr "Sütun ofsetini göster"
-
-# src/preferences.c:188
-#: src/preferences.c:203
-msgid "Editing"
-msgstr "Dəyişdirmə"
-
-# src/preferences.c:197
-#. display font
-#: src/preferences.c:212
-msgid "Font"
-msgstr "Yazı növü"
-
-# src/preferences.c:233
-#. default group type
-#: src/preferences.c:240
-msgid "Default Group Type"
-msgstr "Əsas grup növü"
-
-# src/preferences.c:249
-#: src/preferences.c:256
-msgid "Display"
-msgstr "Göstər"
-
-# src/preferences.c:284
-#. paper selection
-#: src/preferences.c:265
-msgid "Paper size"
-msgstr "Kağız böyüklüyü"
+# src/preferences.c:361
+#: src/preferences.ui:188
+msgid "Printing"
+msgstr "Çap"
 
 # src/preferences.c:298
-#. data & header font selection
-#: src/preferences.c:270
+#: src/preferences.ui:192
 msgid "Fonts"
-msgstr "Yazı növləri"
+msgstr "Şriftlər"
 
 # src/preferences.c:304
-#: src/preferences.c:276
-msgid "_Data font:"
-msgstr "_Mə'lumat yazı növü"
-
-# src/preferences.c:304
-#: src/preferences.c:295
+#: src/preferences.ui:196
 msgid "Data font"
-msgstr "Mə'lumat yazı növü"
-
-# src/preferences.c:77
-#: src/preferences.c:295
-msgid "Select the data font"
-msgstr "mə'lumat yazı növünü seç"
+msgstr "Verilənlərin şrifti"
 
 # src/preferences.c:319
-#: src/preferences.c:309
-msgid "Header fo_nt:"
-msgstr "Başlıg  yazı _növü"
-
-# src/preferences.c:319
-#: src/preferences.c:327
+#: src/preferences.ui:207
 msgid "Header font"
-msgstr "Başlıg  yazı növü"
+msgstr "Başlığın şrifti"
 
-# src/preferences.c:77
-#: src/preferences.c:327
-msgid "Select the header font"
-msgstr "Başlıq yazı növünü seç"
+#: src/preferences.ui:221
+msgid "Shaded rows"
+msgstr "Kölgəli sətirlər"
 
-# src/preferences.c:345
-#: src/preferences.c:353
-msgid "_Print shaded box over:"
-msgstr "Kölgəli qutunun üstünə _yaz:"
+#: src/preferences.ui:225
+msgid "Print alternating shaded rows"
+msgstr "Sətirləri növbə ilə kölgəli çap et"
 
-#: src/preferences.c:365
-msgid "Box size"
-msgstr "Qutu böyüklüyü"
-
-#: src/preferences.c:365
-msgid "Select size of box (in number of lines)"
-msgstr "Qutunun böyüklüyünü seçin (isətir miqdarı olaraq)"
-
-# src/preferences.c:354
-#: src/preferences.c:369
-msgid "lines (0 for no box)"
-msgstr "xətlər (qutu yoxsa 0)"
-
-# src/preferences.c:361
-#: src/preferences.c:376
-msgid "Printing"
-msgstr "Çap Etmə"
-
-# src/preferences.c:570
-#: src/preferences.c:531
-msgid "Can not open desired font!"
-msgstr "Istənilən yazı növünü  aça bilmirəm"
-
-# src/preferences.c:534
-#: src/preferences.c:581
-msgid "The offset format string contains invalid format specifier.\n"
-"Only 'x', 'X', 'p', 'P', 'd' and 'o' are allowed."
-msgstr "Ofset format tanıdıcısında fərqli növ bildiricisi var!Təkcə 'x', 'X', 'p', 'P', 'd' və 'o' hərflərinə icazə var."
+#: src/preferences.ui:233
+msgid "Span across lines:"
+msgstr "Neçə sətirdən bir:"
 
 # src/print.c:187
-#: src/print.c:53
+#: src/print.c:50
 #, c-format
 msgid "Page: %i/%i"
 msgstr "Səhifə: %i/%i"
 
-#: src/print.c:204
-#: src/print.c:218
-#, c-format
-msgid "GHex could not find the font \"%s\".\n"
-"GHex is unable to print without this font installed."
-msgstr "GHex \"%s\" yazı növünü tapa bilmir.\n"
-"GHex bu yazı növü olmadan çap edə bilməz."
+#: src/replace-dialog.ui:34
+msgid "Enter the hex data or ASCII data to replace with"
+msgstr "Əvəz edəcək onaltılıq və ya ASCII verilənləri daxil edin"
 
-#: src/session.c:29
-msgid "X geometry specification (see \"X\" man page)."
-msgstr "X hənəsə spesifikasiyası (\"X\" man səhifəsinə baxın)."
+# src/findreplace.c:165
+#: src/replace-dialog.ui:37
+msgid "Replace With"
+msgstr "Bununla əvəz et"
 
-#: src/session.c:30
-msgid "GEOMETRY"
-msgstr "GEOMETRİYA"
+# src/findreplace.c:165
+#: src/replace-dialog.ui:47
+msgid "_Replace"
+msgstr "_Əvəz et"
 
-# src/ui.c:115
-#: src/ui.c:71
-msgid "hex data"
-msgstr "Onaltılıq mə'lumat"
+#: src/replace-dialog.ui:50
+msgid "Replaces the search string with the replace string"
+msgstr "Axtarılan sətri əvəz sətri ilə əvəz edir"
 
-# src/ui.c:116
-#: src/ui.c:72
-msgid "ASCII data"
-msgstr "ASCII mə'lumat"
+# src/findreplace.c:173
+#: src/replace-dialog.ui:55
+msgid "Replace _All"
+msgstr "_Hamısını əvəz et"
 
-# src/ui.c:200
-#: src/ui.c:243
-msgid "GHex, a binary file editor"
-msgstr "GHex, ikili fayl təlkilatçısı"
-
-# src/ui.c:202
-#: src/ui.c:245
-msgid "Released under the terms of GNU Public License"
-msgstr "GNU  Lisenziyası altında buraxılmışdır"
-
-#: src/ui.c:268
-#, c-format
-msgid "There was an error displaying help: \n"
-"%s"
-msgstr "Yardım göstərilirkən xəta yarandı: \n"
-"%s"
-
-# src/ui.c:251
-#: src/ui.c:376
-msgid "Select a file to open"
-msgstr "Açmaq üçün fayl seç"
-
-# src/ui.c:495
-#: src/ui.c:414
-#, c-format
-msgid "Loaded file %s"
-msgstr "%s Faylını yüklədim"
-
-# src/ui.c:500
-#: src/ui.c:422
-msgid "Can not open file!"
-msgstr "Faylı aça bilmirəm!"
-
-# src/ui.c:370
-#: src/ui.c:486
-msgid "Select path and file name for the HTML source"
-msgstr "HTML qaynaq  kodu üçün fayl izini və adını seçin"
-
-# src/ui.c:370
-#: src/ui.c:521
-msgid "You need to specify a base name for the HTML files."
-msgstr "HTML faylları üçün əsas adı seçin"
-
-#: src/ui.c:532
-#: src/ui.c:554
-msgid "You don't have the permission to write to the selected path.\n"
-msgstr "Seçili cərgəyə yazma səlahiyyətiniz yoxdur.\n"
-
-#: src/ui.c:538
-msgid "Saving to HTML will overwrite some files.\n"
-"Do you want to proceed?"
-msgstr "HTML olaraq qeyd etmə bəzi faylların üstündən yazacaq.\n"
-"Dəvam etmək istəyirsiniz?"
-
-# src/ui.c:466
-#: src/ui.c:686
-#, c-format
-msgid "Really revert file %s?"
-msgstr "%s faylına geri?"
-
-# src/ui.c:479
-#: src/ui.c:704
-#, c-format
-msgid "Reverted buffer from file %s"
-msgstr "%s adlı dosyedən ara yaddaşa geri döndüm"
-
-#: src/ui.c:778
-msgid "Print Hex Document"
-msgstr "Heks Sənədini Çap Et"
-
-# src/hex-document.c:707
-#: src/ui.c:783
-msgid "Pages"
-msgstr "Səhifələr"
-
-# src/print.c:171
-#: src/ui.c:829
-#, c-format
-msgid "GHex (%s): Print Preview"
-msgstr "GHex (%s): Çap Nümaişi"
-
+#: src/replace-dialog.ui:58
+msgid "Replaces all occurrences of the search string with the replace string"
+msgstr "Axtarılan sətrin bütün təkrarlarını əvəz sətri ilə əvəz edir"
