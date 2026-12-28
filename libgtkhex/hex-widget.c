@@ -372,8 +372,7 @@ hex_widget_size_allocate (GtkWidget *widget, int full_width, int full_height, in
 		if (! gtk_widget_should_layout (child))
 			continue;
 
-		/* Setup allocation depending on what column we're in.
-		 * This loop is run through again once we obtain some initial values. */
+		/* Determine what columns are present */
 
 		if (HEX_IS_TEXT_OFFSETS (child))
 			offsets = child;
