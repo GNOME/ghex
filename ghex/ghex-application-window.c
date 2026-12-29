@@ -30,6 +30,8 @@
 #include "chartable.h"
 #include "print.h"
 
+#include "libpoprocks.h"
+
 #include "config.h"
 
 enum
@@ -266,46 +268,37 @@ ghex_application_window_get_property (GObject *object,
 	}
 }
 
-static void
-open_response_cb (GtkNativeDialog *dialog,
-		int resp,
-		gpointer user_data)
+static DexFuture *
+open_fiber (gpointer user_data)
 {
-	GHexApplicationWindow *self = GHEX_APPLICATION_WINDOW(user_data);
-	GtkFileChooser *chooser = GTK_FILE_CHOOSER (dialog);
-	GFile *file;
+	GHexApplicationWindow *self = user_data;
+	GtkFileDialog *dialog = gtk_file_dialog_new ();
+	g_autoptr(GFile) file = NULL;
+	g_autoptr(GError) error = NULL;
 
-	if (resp == GTK_RESPONSE_ACCEPT)
+	gtk_file_dialog_set_title (dialog, _("Select a file to open"));
+
+	file = dex_await_object (pop_file_dialog_open_future (dialog, GTK_WINDOW(self)), &error);
+
+	if (error)
 	{
-		file = gtk_file_chooser_get_file (chooser);
-
-		ghex_application_window_open_file (self, file);
+		/* Likely just a cancellation. Just propagate it down the black hole for now. */
+		return dex_future_new_for_error (g_steal_pointer (&error));
 	}
 
-	g_object_unref (dialog);
+	ghex_application_window_open_file (self, file);
+
+	return dex_future_new_true ();
 }
 
 static void
 ghex_application_window_open_action (GtkWidget *widget, const char *action_name, GVariant *parameter)
 {
 	GHexApplicationWindow *self = (GHexApplicationWindow *) widget;
-	GtkFileChooserNative *file_sel;
-	GtkResponseType resp;
-	
+
 	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
 
-	file_sel =
-		gtk_file_chooser_native_new (_("Select a file to open"),
-				GTK_WINDOW(self),
-				GTK_FILE_CHOOSER_ACTION_OPEN,
-				NULL,	/* const char *accept_label | NULL == default.	*/
-				NULL);	/* const char *cancel_label |					*/
-
-	g_signal_connect (file_sel, "response",
-			G_CALLBACK(open_response_cb), self);
-
-	gtk_native_dialog_set_modal (GTK_NATIVE_DIALOG (file_sel), TRUE);
-	gtk_native_dialog_show (GTK_NATIVE_DIALOG(file_sel));
+	dex_future_disown (dex_scheduler_spawn (NULL, 0, open_fiber, g_object_ref (self), g_object_unref));
 }
 
 static DexFuture *
@@ -433,136 +426,76 @@ ghex_application_window_save_action (GSimpleAction *action, GVariant *parameter,
 	dex_future_disown (g_steal_pointer (&future));
 }
 
-typedef struct
-{
-	GHexApplicationWindow *self;
-	GFile *file;
-} SaveAsData;
-
-static void
-save_as_data_destroy (SaveAsData *data)
-{
-	g_assert (data != NULL);
-
-	g_clear_object (&data->self);
-	g_clear_object (&data->file);
-	g_free (data);
-}
-
-G_DEFINE_AUTOPTR_CLEANUP_FUNC (SaveAsData, save_as_data_destroy)
-
 static DexFuture *
 save_as_fiber (gpointer user_data)
 {
-	SaveAsData *data = user_data;
-	HexDocument *doc;
-	g_autoptr(DexFuture) future = NULL;
+	GHexApplicationWindow *self = user_data;
+   	HexDocument *doc;
+	GtkFileDialog *dialog;
+	GFile *default_file;
+	g_autoptr(GFile) selected_file = NULL;
 	g_autoptr(GError) error = NULL;
-	gboolean ret;
 
-	g_assert (data != NULL);
+	doc = get_active_doc (self);
 
-	doc = get_active_doc (data->self);
+	dialog = gtk_file_dialog_new ();
+	gtk_file_dialog_set_title (dialog, _("Select a file to save buffer as"));
 
-	future = hex_document_write_to_file (doc, data->file);
-	ret = dex_await_boolean (g_steal_pointer (&future), &error);
+	/* Default suggested file == existing file. */
+	if ((default_file = hex_document_get_file (doc)) != NULL)
+		gtk_file_dialog_set_initial_file (dialog, default_file);
 
-	if (!ret)
+	selected_file = dex_await_object (pop_file_dialog_save_future (dialog, GTK_WINDOW(self)), &error);
+
+	if (error)
+	{
+		/* Likely just a cancellation. Just propagate it down the black hole for now. */
+		return dex_future_new_for_error (g_steal_pointer (&error));
+	}
+
+	dex_await_boolean (hex_document_write_to_file (doc, selected_file), &error);
+
+	if (error)
 	{
 		g_autofree char *errmsg = g_strdup_printf ("%s\n\n%s",
 				_("There was an error saving the file to the path specified."),
 				error->message);
 
-		ghex_display_dialog (GTK_WINDOW(data->self), errmsg);
+		ghex_display_dialog (GTK_WINDOW(self), errmsg);
 
 		return dex_future_new_for_error (g_steal_pointer (&error));
 	}
 
-	if (hex_document_set_file (doc, data->file))
+	if (hex_document_set_file (doc, selected_file))
 	{
 		g_autoptr(DexFuture) read_future = NULL;
 
 		/* Refresh the title and subtitle */
-		g_object_notify_by_pspec (G_OBJECT(data->self), properties[PROP_ACTIVE_VIEW]);
+		g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_ACTIVE_VIEW]);
 
 		read_future = hex_document_read (doc);
-		read_future = dex_future_catch (g_steal_pointer (&read_future), doc_read_error_cb, g_object_ref (data->self), g_object_unref);
+		read_future = dex_future_catch (g_steal_pointer (&read_future), doc_read_error_cb, g_object_ref (self), g_object_unref);
 		dex_await (g_steal_pointer (&read_future), NULL);
 	}
 	else
 	{
-		ghex_display_dialog (GTK_WINDOW(data->self),
-				_("An unknown error has occurred in attempting to reload the "
-					"file you have just saved."));
+		error = g_error_new (G_IO_ERROR, G_IO_ERROR_FAILED, _("An unknown error has occurred in attempting to reload the file you have just saved."));
+		ghex_display_dialog (GTK_WINDOW(self), error->message);
+
+		return dex_future_new_for_error (g_steal_pointer (&error));
 	}
 
 	return dex_future_new_true ();
 }
 
 static void
-save_as_response_cb (GtkNativeDialog *dialog,
-		int resp,
-		gpointer user_data)
-{
-	GHexApplicationWindow *self = (GHexApplicationWindow *) user_data;
-	GtkFileChooser *chooser = GTK_FILE_CHOOSER(dialog);
-	HexDocument *doc;
-	g_autoptr(GFile) file = NULL;
-	g_autoptr(DexFuture) future = NULL;
-	g_autoptr(SaveAsData) data = NULL;
-
-	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
-
-	if (resp != GTK_RESPONSE_ACCEPT)
-	{
-		gtk_native_dialog_destroy (GTK_NATIVE_DIALOG (dialog));
-		return;
-	}
-
-	file = gtk_file_chooser_get_file (chooser);
-
-	data = g_new0 (SaveAsData, 1);
-	data->self = g_object_ref (self);
-	data->file = g_object_ref (file);
-
-	future = dex_scheduler_spawn (NULL, 0, save_as_fiber, g_steal_pointer (&data), (GDestroyNotify) save_as_data_destroy);
-	dex_future_disown (g_steal_pointer (&future));
-}
-
-static void
 ghex_application_window_save_as_action (GSimpleAction *action, GVariant *parameter, gpointer user_data)
 {
 	GHexApplicationWindow *self = user_data;
-   	HexDocument *doc;
-	GtkFileChooserNative *file_sel;
-	GtkResponseType resp;
-	GFile *default_file;
 
 	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
 
-	doc = get_active_doc (self);
-
-	default_file = hex_document_get_file (doc);
-	file_sel = gtk_file_chooser_native_new (
-			_("Select a file to save buffer as"),
-				GTK_WINDOW(self),
-				GTK_FILE_CHOOSER_ACTION_SAVE,
-				NULL,
-				NULL);
-
-	/* Default suggested file == existing file. */
-	if (default_file)
-	{
-		gtk_file_chooser_set_file (GTK_FILE_CHOOSER(file_sel),
-				default_file,
-				NULL);	/* GError **error */
-	}
-
-	g_signal_connect (file_sel, "response",
-			G_CALLBACK(save_as_response_cb), self);
-
-	gtk_native_dialog_set_modal (GTK_NATIVE_DIALOG (file_sel), TRUE);
-	gtk_native_dialog_show (GTK_NATIVE_DIALOG(file_sel));
+	dex_future_disown (dex_scheduler_spawn (NULL, 0, save_as_fiber, g_object_ref (self), g_object_unref));
 }
 
 static void

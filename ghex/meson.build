@@ -101,6 +101,7 @@ ghex_c_args = [
 ghex_deps = [
   libgtkhex_dep,
   dependency('libadwaita-1', version: '>= 1.4'),
+  dependency('libpoprocks-20261222'),
 ]
 
 ghex = executable(
