@@ -273,12 +273,12 @@ open_fiber (gpointer user_data)
 {
 	GHexApplicationWindow *self = user_data;
 	GtkFileDialog *dialog = gtk_file_dialog_new ();
-	g_autoptr(GFile) file = NULL;
+	g_autoptr(GListModel) model = NULL;
 	g_autoptr(GError) error = NULL;
 
-	gtk_file_dialog_set_title (dialog, _("Select a file to open"));
+	gtk_file_dialog_set_title (dialog, _("Select a file or files to open"));
 
-	file = dex_await_object (pop_file_dialog_open_future (dialog, GTK_WINDOW(self)), &error);
+	model = dex_await_object (pop_file_dialog_open_multiple_future (dialog, GTK_WINDOW(self)), &error);
 
 	if (error)
 	{
@@ -286,7 +286,12 @@ open_fiber (gpointer user_data)
 		return dex_future_new_for_error (g_steal_pointer (&error));
 	}
 
-	ghex_application_window_open_file (self, file);
+	for (guint i = 0; i < g_list_model_get_n_items (model); ++i)
+	{
+		g_autoptr(GFile) file = g_list_model_get_item (model, i);
+
+		ghex_application_window_open_file (self, file);
+	}
 
 	return dex_future_new_true ();
 }
