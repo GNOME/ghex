@@ -155,6 +155,7 @@ ghex_view_container_set_document (GHexViewContainer *self, HexDocument *doc)
 
 	g_signal_connect_object (doc, "file-read-started", G_CALLBACK(file_read_started_cb), self, G_CONNECT_SWAPPED);
 	g_signal_connect_object (doc, "file-loaded", G_CALLBACK(file_loaded_cb), self, G_CONNECT_SWAPPED);
+	g_signal_connect_object (doc, "file-read-error", G_CALLBACK(file_loaded_cb), self, G_CONNECT_SWAPPED);
 
 	g_signal_connect_object (doc, "document-changed", G_CALLBACK(doc_changed_info_bar_cb), self->info_bar, G_CONNECT_DEFAULT);
 	g_signal_connect_object (doc, "file-loaded", G_CALLBACK(doc_file_loaded_info_bar_cb), self->info_bar, G_CONNECT_SWAPPED);
