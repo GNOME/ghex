@@ -1009,12 +1009,12 @@ close_doc_confirmation_fiber (gpointer user_data)
 	HexDocument *doc = pop_hash_get (hash, "doc");
 
 	AdwAlertDialog *dialog;
-	g_autofree char *basename = NULL;
+	const char *basename = NULL;
 	g_autofree char *title = NULL;
 	g_autofree char *response = NULL;
 	gboolean page_should_close = FALSE;
 
-	basename = common_get_ui_basename (doc);
+	basename = adw_tab_page_get_title (page);
 
 	if (basename) {
 		/* Translators: %s is the filename that is currently being
