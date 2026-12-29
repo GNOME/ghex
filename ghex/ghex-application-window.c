@@ -309,85 +309,78 @@ ghex_application_window_open_action (GtkWidget *widget, const char *action_name,
 }
 
 static DexFuture *
-doc_read_error_cb (DexFuture *future, gpointer user_data)
+revert_fiber (gpointer user_data)
 {
 	GHexApplicationWindow *self = user_data;
+	HexDocument *doc;
+	AdwAlertDialog *dialog;
+	gint reply;
+	g_autofree char *heading = NULL;
+	const char *basename = NULL;
+	g_autofree char *response = NULL;
 	g_autoptr(GError) error = NULL;
 
 	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
 
-	if (dex_future_get_value (future, &error) != NULL) {
-		g_assert_not_reached ();
-		return NULL;
+	doc = get_active_doc (self);
+
+	if G_UNLIKELY (!doc) {
+		return dex_future_new_reject (G_IO_ERROR, G_IO_ERROR_FAILED, "Invalid or no document found. This should not happen. Please report a bug.");
 	}
 
-	ghex_display_dialog (GTK_WINDOW(self), error->message);
+	/* Yes, this *is* a programmer error. The Revert menu should not be shown
+	 * to the user at all if there is nothing to revert. */
+	g_assert (hex_document_get_changed (doc));
 
-	return dex_ref (future);
-}
+	basename = adw_tab_page_get_title (adw_tab_view_get_selected_page (self->hex_tab_view));
 
-static void
-revert_response_cb (GHexApplicationWindow *self, const char *response, AdwAlertDialog *dialog)
-{
-	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
-	g_assert (ADW_IS_ALERT_DIALOG (dialog));
+	/* Translators: %s here is the filename the user is being asked to
+	 * confirm whether they want to revert. */
+	heading = g_strdup_printf (_("Are you sure you want to revert %s?"), basename);
+	dialog = (AdwAlertDialog *) adw_alert_dialog_new (heading, NULL);
+
+	adw_alert_dialog_set_body (dialog,
+			_("Your changes will be lost.\n"
+			"This action cannot be undone."));
+	adw_alert_dialog_add_responses (dialog,
+			"cancel", _("_Cancel"),
+			"revert", _("_Revert"),
+			NULL);
+	adw_alert_dialog_set_default_response (dialog, "cancel");
+	adw_alert_dialog_set_response_appearance (dialog, "revert", ADW_RESPONSE_DESTRUCTIVE);
+
+	/* This future cannot return an error */
+	response = dex_await_string (pop_adw_alert_dialog_choose_future (dialog, GTK_WIDGET(self)), NULL);
 
 	if (g_strcmp0 (response, "revert") == 0)
 	{
-		HexDocument *doc = get_active_doc (self);
-		g_autoptr(DexFuture) future = NULL;
+		dex_await_boolean (hex_document_read (doc), &error);
 
-		g_assert (doc != NULL);
-
-		future = hex_document_read (doc);
-		future = dex_future_catch (g_steal_pointer (&future), doc_read_error_cb, g_object_ref (self), g_object_unref);
-		dex_future_disown (g_steal_pointer (&future));
+		if (error)
+		{
+			g_autofree char *errmsg = g_strdup_printf ("%s\n\n%s",
+					_("Error reverting file."),
+					error->message);
+			ghex_display_dialog (GTK_WINDOW(self), errmsg);
+		}
 	}
 
 	adw_dialog_close (ADW_DIALOG(dialog));
+
+	if (error)
+		return dex_future_new_for_error (g_steal_pointer (&error));
+
+	return dex_future_new_true ();
 }
 
 static void
 ghex_application_window_revert_action (GSimpleAction *action, GVariant *parameter, gpointer user_data)
 {
 	GHexApplicationWindow *self = user_data;
-   	HexDocument *doc;
-	AdwDialog *dialog;
-	gint reply;
-	g_autofree char *basename = NULL;
 
 	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
 
-	doc = get_active_doc (self);
-
-	if G_UNLIKELY (!doc)
-		return;
-
-	/* Yes, this *is* a programmer error. The Revert menu should not be shown
-	 * to the user at all if there is nothing to revert. */
-	g_assert (hex_document_get_changed (doc));
-
-	basename = common_get_ui_basename (doc);
-
-	/* Translators: %s here is the filename the user is being asked to
-	 * confirm whether they want to revert. */
-	dialog = adw_alert_dialog_new (g_strdup_printf (_("Are you sure you want to revert %s?"), basename), NULL);
-
-	adw_alert_dialog_set_body (ADW_ALERT_DIALOG(dialog),
-			_("Your changes will be lost.\n"
-			"This action cannot be undone."));
-	adw_alert_dialog_add_responses (ADW_ALERT_DIALOG(dialog),
-			"cancel", _("_Cancel"),
-			"revert", _("_Revert"),
-			NULL);
-	adw_alert_dialog_set_default_response (ADW_ALERT_DIALOG(dialog), "cancel");
-	adw_alert_dialog_set_response_appearance (ADW_ALERT_DIALOG(dialog),
-			"revert",
-			ADW_RESPONSE_DESTRUCTIVE);
-
-	g_signal_connect_object (dialog, "response", G_CALLBACK(revert_response_cb), self, G_CONNECT_SWAPPED);
-
-	adw_dialog_present (dialog, GTK_WIDGET(self));
+	dex_future_disown (dex_scheduler_spawn (NULL, 0, revert_fiber, g_object_ref (self), g_object_unref));
 }
 
 static DexFuture *
@@ -476,14 +469,20 @@ save_as_fiber (gpointer user_data)
 
 	if (hex_document_set_file (doc, selected_file))
 	{
-		g_autoptr(DexFuture) read_future = NULL;
-
 		/* Refresh the title and subtitle */
 		g_object_notify_by_pspec (G_OBJECT(self), properties[PROP_ACTIVE_VIEW]);
 
-		read_future = hex_document_read (doc);
-		read_future = dex_future_catch (g_steal_pointer (&read_future), doc_read_error_cb, g_object_ref (self), g_object_unref);
-		dex_await (g_steal_pointer (&read_future), NULL);
+		dex_await_boolean (hex_document_read (doc), &error);
+
+		if (error)
+		{
+			g_autofree char *errmsg = g_strdup_printf ("%s\n\n%s",
+					_("Error reading file."),
+					error->message);
+			ghex_display_dialog (GTK_WINDOW(self), errmsg);
+
+			return dex_future_new_for_error (g_steal_pointer (&error));
+		}
 	}
 	else
 	{
@@ -1001,16 +1000,45 @@ active_view_notify_cb (GHexApplicationWindow *self)
 	}
 }
 
-static void
-close_doc_response_cb (GHexApplicationWindow *self, const char *response, AdwAlertDialog *dialog)
+static DexFuture *
+close_doc_confirmation_fiber (gpointer user_data)
 {
-	AdwTabPage *page = NULL;
+	PopHash *hash = user_data;
+	GHexApplicationWindow *self = pop_hash_get (hash, "self");
+	AdwTabPage *page = pop_hash_get (hash, "page");
+	HexDocument *doc = pop_hash_get (hash, "doc");
+
+	AdwAlertDialog *dialog;
+	g_autofree char *basename = NULL;
+	g_autofree char *title = NULL;
+	g_autofree char *response = NULL;
 	gboolean page_should_close = FALSE;
 
-	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
+	basename = common_get_ui_basename (doc);
 
-	page = g_object_get_data (G_OBJECT(self), "target-page");
-	g_assert (ADW_IS_TAB_PAGE (page));
+	if (basename) {
+		/* Translators: %s is the filename that is currently being
+		 * edited. */
+		title = g_strdup_printf (_("%s has been edited since opening."), basename);
+	}
+	else {
+		title = g_strdup (_("The buffer has been edited since opening."));
+	}
+
+	dialog = (AdwAlertDialog *) adw_alert_dialog_new (title, NULL);
+
+	adw_alert_dialog_set_body (dialog, _("Would you like to save your changes?"));
+	adw_alert_dialog_add_responses (dialog,
+			"cancel", _("_Cancel"),
+			"discard", _("_Discard"),
+			"save", _("_Save"),
+			NULL);
+	adw_alert_dialog_set_default_response (dialog, "cancel");
+	adw_alert_dialog_set_response_appearance (dialog, "discard", ADW_RESPONSE_DESTRUCTIVE);
+	adw_alert_dialog_set_response_appearance (dialog, "save", ADW_RESPONSE_SUGGESTED);
+
+	/* This future cannot return an error */
+	response = dex_await_string (pop_adw_alert_dialog_choose_future (dialog, GTK_WIDGET(self)), NULL);
 
 	if (g_strcmp0 (response, "save") == 0)
 	{
@@ -1030,54 +1058,25 @@ close_doc_response_cb (GHexApplicationWindow *self, const char *response, AdwAle
 
 	adw_dialog_close (ADW_DIALOG (dialog));
 
-	g_object_set_data (G_OBJECT(self), "target-page", NULL);
+	return dex_future_new_true ();
 }
 
 static void
 close_doc_confirmation_dialog (GHexApplicationWindow *self, AdwTabPage *page, HexDocument *doc)
 {
-	AdwDialog *dialog;
-	GHexViewContainer *container;
-	g_autofree char *basename = NULL;
-	g_autofree char *title = NULL;
+	g_autoptr(PopHash) hash = NULL;
 
 	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
 	g_assert (ADW_IS_TAB_PAGE (page));
 	g_assert (HEX_IS_DOCUMENT (doc));
 
-	basename = common_get_ui_basename (doc);
-
-	if (basename) {
-		/* Translators: %s is the filename that is currently being
-		 * edited. */
-		title = g_strdup_printf (_("%s has been edited since opening."), basename);
-	}
-	else {
-		title = g_strdup (_("The buffer has been edited since opening."));
-	}
-
-	dialog = adw_alert_dialog_new (title, NULL);
-
-	adw_alert_dialog_set_body (ADW_ALERT_DIALOG(dialog),
-			_("Would you like to save your changes?"));
-	adw_alert_dialog_add_responses (ADW_ALERT_DIALOG(dialog),
-			"cancel", _("_Cancel"),
-			"discard", _("_Discard"),
-			"save", _("_Save"),
+	hash = pop_hash_new (
+			"self", g_object_ref (self), g_object_unref,
+			"page", g_object_ref (page), g_object_unref,
+			"doc",  g_object_ref (doc),  g_object_unref,
 			NULL);
-	adw_alert_dialog_set_default_response (ADW_ALERT_DIALOG(dialog), "cancel");
-	adw_alert_dialog_set_response_appearance (ADW_ALERT_DIALOG(dialog),
-			"discard",
-			ADW_RESPONSE_DESTRUCTIVE);
-	adw_alert_dialog_set_response_appearance (ADW_ALERT_DIALOG(dialog),
-			"save",
-			ADW_RESPONSE_SUGGESTED);
 
-	g_signal_connect_object (dialog, "response", G_CALLBACK(close_doc_response_cb), self, G_CONNECT_SWAPPED);
-
-	g_object_set_data_full (G_OBJECT(self), "target-page", g_object_ref (page), g_object_unref);
-
-	adw_dialog_present (ADW_DIALOG(dialog), GTK_WIDGET (self));
+	dex_future_disown (dex_scheduler_spawn (NULL, 0, close_doc_confirmation_fiber, g_steal_pointer (&hash), pop_hash_unref));
 }
 
 static gboolean
@@ -1091,7 +1090,6 @@ tab_view_close_page_cb (GHexApplicationWindow *self, AdwTabPage *page, AdwTabVie
 
 	container = GHEX_VIEW_CONTAINER (adw_tab_page_get_child (page));
 	doc = ghex_view_container_get_document (container);
-
 
 	if (!hex_document_get_changed (doc))
 	{
