@@ -365,8 +365,6 @@ revert_fiber (gpointer user_data)
 		}
 	}
 
-	adw_dialog_close (ADW_DIALOG(dialog));
-
 	if (error)
 		return dex_future_new_for_error (g_steal_pointer (&error));
 
@@ -699,7 +697,7 @@ close_all_tabs_confirmation_fiber (gpointer user_data)
 		if (!file)
 		{
 			g_autofree char *response = NULL;
-			AdwAlertDialog *unsaved_dialog = (AdwAlertDialog *) adw_alert_dialog_new (_("Unsaved Documents"), _("One or more documents are untitled and have no file name.\n\nThe untitled documents can be discarded, or you can go back and choose to save or discard them individually."));
+			AdwAlertDialog *unsaved_dialog = (AdwAlertDialog *) adw_alert_dialog_new (_("Unsaved Documents"), _("One or more documents are untitled and have no file name.\n\nAll open documents (including untitled documents) can be discarded, or you can go back and decide what to do."));
 
 			adw_alert_dialog_add_responses (unsaved_dialog,
 					"cancel",  _("_Go Back"),
@@ -739,16 +737,12 @@ close_all_tabs_confirmation_fiber (gpointer user_data)
 
 	if (error)
 	{
-		if (g_error_matches (error, DEX_ERROR, DEX_ERROR_FIBER_CANCELLED) || g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
-		{
+		if (pop_dex_error_is_cancellation (error))
 			return dex_future_new_true ();
-		}
-		else
-		{
-			ghex_display_dialog (GTK_WINDOW(self), error->message);
 
-			return dex_future_new_for_error (g_steal_pointer (&error));
-		}
+		ghex_display_dialog (GTK_WINDOW(self), error->message);
+
+		return dex_future_new_for_error (g_steal_pointer (&error));
 	}
 
 	gtk_window_destroy (GTK_WINDOW(self));
@@ -1007,56 +1001,68 @@ close_doc_confirmation_fiber (gpointer user_data)
 	GHexApplicationWindow *self = pop_hash_get (hash, "self");
 	AdwTabPage *page = pop_hash_get (hash, "page");
 	HexDocument *doc = pop_hash_get (hash, "doc");
-
-	AdwAlertDialog *dialog;
-	const char *basename = NULL;
-	g_autofree char *title = NULL;
-	g_autofree char *response = NULL;
+	GFile *file = hex_document_get_file (doc);
 	gboolean page_should_close = FALSE;
 
-	basename = adw_tab_page_get_title (page);
-
-	if (basename) {
-		/* Translators: %s is the filename that is currently being
-		 * edited. */
-		title = g_strdup_printf (_("%s has been edited since opening."), basename);
-	}
-	else {
-		title = g_strdup (_("The buffer has been edited since opening."));
-	}
-
-	dialog = (AdwAlertDialog *) adw_alert_dialog_new (title, NULL);
-
-	adw_alert_dialog_set_body (dialog, _("Would you like to save your changes?"));
-	adw_alert_dialog_add_responses (dialog,
-			"cancel", _("_Cancel"),
-			"discard", _("_Discard"),
-			"save", _("_Save"),
-			NULL);
-	adw_alert_dialog_set_default_response (dialog, "cancel");
-	adw_alert_dialog_set_response_appearance (dialog, "discard", ADW_RESPONSE_DESTRUCTIVE);
-	adw_alert_dialog_set_response_appearance (dialog, "save", ADW_RESPONSE_SUGGESTED);
-
-	/* This future cannot return an error */
-	response = dex_await_string (pop_adw_alert_dialog_choose_future (dialog, GTK_WIDGET(self)), NULL);
-
-	if (g_strcmp0 (response, "save") == 0)
+	if (!file)
 	{
-		gtk_widget_activate_action (GTK_WIDGET(self), "win.save", NULL);
-		page_should_close = TRUE;
-	}
-	else if (g_strcmp0 (response, "discard") == 0)
-	{
-		page_should_close = TRUE;
+		g_autofree char *response = NULL;
+		AdwAlertDialog *unsaved_dialog = (AdwAlertDialog *) adw_alert_dialog_new (_("Unsaved Document"), _("This untitled buffer has been modified.\n\nYou can save your changes to a file, discard this document, or go back."));
+
+		adw_alert_dialog_add_responses (unsaved_dialog,
+				"cancel",  _("_Go Back"),
+				"save",    _("_Save As"),
+				"discard", _("_Discard"),
+				NULL);
+
+		adw_alert_dialog_set_default_response (unsaved_dialog, "cancel");
+		adw_alert_dialog_set_response_appearance (unsaved_dialog, "save", ADW_RESPONSE_SUGGESTED);
+		adw_alert_dialog_set_close_response (unsaved_dialog, "cancel");
+		adw_alert_dialog_set_response_appearance (unsaved_dialog, "discard", ADW_RESPONSE_DESTRUCTIVE);
+
+		/* This future cannot return an error */
+		response = dex_await_string (pop_adw_alert_dialog_choose_future (unsaved_dialog, GTK_WIDGET(self)), NULL);
+
+		if (g_strcmp0 (response, "discard") == 0)
+		{
+			page_should_close = TRUE;
+		}
+		else if (g_strcmp0 (response, "save") == 0)
+		{
+			g_autoptr(GError) error = NULL;
+
+			if (dex_await_boolean (save_as_fiber (self), &error))
+			{
+				page_should_close = TRUE;
+			}
+			else if (pop_dex_error_is_substantive (error))
+			{
+				ghex_display_dialog (GTK_WINDOW(self), error->message);
+			}
+		}
 	}
 	else
 	{
-		page_should_close = FALSE;
+		g_autoptr(GHexSaveDelegate) delegate = ghex_save_delegate_new (doc, file);
+		PopChangesDialog *dialog = (PopChangesDialog *) pop_changes_dialog_new ();
+		g_autoptr(GError) error = NULL;
+
+		pop_changes_dialog_add_delegate (dialog, POP_SAVE_DELEGATE(delegate));
+
+		dex_await_boolean (pop_changes_dialog_run_future (dialog, GTK_WIDGET(self)), &error);
+
+		if (error)
+		{
+			if (pop_dex_error_is_substantive (error))
+				ghex_display_dialog (GTK_WINDOW(self), error->message);
+		}
+		else
+		{
+			page_should_close = TRUE;
+		}
 	}
 
 	close_page_finish_helper (self, page, page_should_close);
-
-	adw_dialog_close (ADW_DIALOG (dialog));
 
 	return dex_future_new_true ();
 }
