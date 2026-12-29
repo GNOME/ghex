@@ -10,6 +10,7 @@ ghex_sources = [
   'ghex-info-bar.c',
   'ghex-mark-pane.c',
   'ghex-pane.c',
+  'ghex-save-delegate.c',
   'ghex-search-bar.c',
   'ghex-statusbar.c',
   'ghex-view-container.c',

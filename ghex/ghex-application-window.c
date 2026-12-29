@@ -21,6 +21,9 @@
 
 #include "ghex-application-window.h"
 
+#include "libpoprocks.h"
+
+#include "ghex-save-delegate.h"
 #include "ghex-clipboard.h"
 #include "preferences.h"
 #include "common-ui.h"
@@ -30,7 +33,6 @@
 #include "chartable.h"
 #include "print.h"
 
-#include "libpoprocks.h"
 
 #include "config.h"
 
@@ -435,13 +437,14 @@ static DexFuture *
 save_as_fiber (gpointer user_data)
 {
 	GHexApplicationWindow *self = user_data;
-   	HexDocument *doc;
+	HexDocument *doc = get_active_doc (self);
 	GtkFileDialog *dialog;
 	GFile *default_file;
 	g_autoptr(GFile) selected_file = NULL;
 	g_autoptr(GError) error = NULL;
 
-	doc = get_active_doc (self);
+	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
+	g_assert (HEX_IS_DOCUMENT (doc));
 
 	dialog = gtk_file_dialog_new ();
 	gtk_file_dialog_set_title (dialog, _("Select a file to save buffer as"));
@@ -653,65 +656,127 @@ ghex_application_window_print_preview_action (GSimpleAction *action, GVariant *p
 	do_print (self, TRUE);
 }
 
-static void
-close_all_tabs_response_cb (GHexApplicationWindow *self, const char *response, AdwAlertDialog *dialog)
+static GPtrArray *
+get_unsaved_documents (GHexApplicationWindow *self)
 {
-	/* Regardless of what the user chose, get rid of the dialog. */
-	adw_dialog_close (ADW_DIALOG (dialog));
-
-	if (g_strcmp0 (response, "discard") == 0)
-		gtk_window_destroy (GTK_WINDOW(self));
-}
-
-static void
-close_all_tabs_confirmation_dialog (GHexApplicationWindow *self)
-{
-	AdwDialog *dialog = adw_alert_dialog_new (_("Save Changes?"), NULL);
-
-	adw_alert_dialog_set_body (ADW_ALERT_DIALOG(dialog),
-			_("Open documents contain unsaved changes.\n"
-			   "Changes which are not saved will be permanently lost."));
-	adw_alert_dialog_add_responses (ADW_ALERT_DIALOG(dialog),
-			"cancel", _("_Cancel"),
-			"discard", _("_Discard"),
-			NULL);
-	adw_alert_dialog_set_response_appearance (ADW_ALERT_DIALOG(dialog),
-			"discard",
-			ADW_RESPONSE_DESTRUCTIVE);
-	adw_alert_dialog_set_default_response (ADW_ALERT_DIALOG(dialog), "cancel");
-
-	g_signal_connect_object (dialog, "response", G_CALLBACK(close_all_tabs_response_cb), self, G_CONNECT_SWAPPED);
-
-	adw_dialog_present (dialog, GTK_WIDGET(self));
-}
-
-static gboolean
-ghex_application_window_close_request (GtkWindow *window)
-{
-	GHexApplicationWindow *self = GHEX_APPLICATION_WINDOW(window);
-	gboolean unsaved_found = FALSE;
+	g_autoptr(GPtrArray) ret = NULL;
 	const int num_pages = adw_tab_view_get_n_pages (self->hex_tab_view);
 
-	/* We have more than one tab open: */
 	for (int i = num_pages - 1; i >= 0; --i)
 	{
 		AdwTabPage *page = adw_tab_view_get_nth_page (self->hex_tab_view, i);
 		GHexViewContainer *container = GHEX_VIEW_CONTAINER(adw_tab_page_get_child (page));
 		HexDocument *doc = ghex_view_container_get_document (container);
 
-		if (hex_document_get_changed (doc)) {
-			unsaved_found = TRUE;
-			break;
+		if (hex_document_get_changed (doc))
+		{
+			if (!ret)
+				ret = g_ptr_array_new_with_free_func (g_object_unref);
+
+			g_ptr_array_add (ret, g_object_ref (doc));
 		}
 	}
 
-	if (unsaved_found)
+	return g_steal_pointer (&ret);
+}
+
+static DexFuture *
+close_all_tabs_confirmation_fiber (gpointer user_data)
+{
+	PopHash *hash = user_data;
+	GHexApplicationWindow *self = pop_hash_get (hash, "self");
+	GPtrArray *unsaved = pop_hash_get (hash, "unsaved");
+	PopChangesDialog *dialog = NULL;
+	g_autoptr(GError) error = NULL;
+
+	g_assert (GHEX_IS_APPLICATION_WINDOW (self));
+	g_assert (unsaved != NULL);
+
+	for (guint i = 0; i < unsaved->len; ++i)
 	{
-		close_all_tabs_confirmation_dialog (self);
-		return GDK_EVENT_STOP;
+		HexDocument *doc = g_ptr_array_index (unsaved, i);
+		GFile *file = hex_document_get_file (doc);
+
+		if (!file)
+		{
+			g_autofree char *response = NULL;
+			AdwAlertDialog *unsaved_dialog = (AdwAlertDialog *) adw_alert_dialog_new (_("Unsaved Documents"), _("One or more documents are untitled and have no file name.\n\nThe untitled documents can be discarded, or you can go back and choose to save or discard them individually."));
+
+			adw_alert_dialog_add_responses (unsaved_dialog,
+					"cancel",  _("_Go Back"),
+					"discard", _("_Discard All"),
+					NULL);
+
+			adw_alert_dialog_set_default_response (unsaved_dialog, "cancel");
+			adw_alert_dialog_set_close_response (unsaved_dialog, "cancel");
+			adw_alert_dialog_set_response_appearance (unsaved_dialog, "discard", ADW_RESPONSE_DESTRUCTIVE);
+
+			/* This future cannot return an error */
+			response = dex_await_string (pop_adw_alert_dialog_choose_future (unsaved_dialog, GTK_WIDGET(self)), NULL);
+
+			if (g_strcmp0 (response, "discard") == 0)
+				gtk_window_destroy (GTK_WINDOW(self));
+
+			return dex_future_new_true ();
+		}
 	}
 
-	return GTK_WINDOW_CLASS(ghex_application_window_parent_class)->close_request (window);
+	dialog = (PopChangesDialog *) pop_changes_dialog_new ();
+
+	for (guint i = 0; i < unsaved->len; ++i)
+	{
+		HexDocument *doc = g_ptr_array_index (unsaved, i);
+		GFile *file = hex_document_get_file (doc);
+		g_autoptr(GHexSaveDelegate) delegate = NULL;
+
+		g_assert (G_IS_FILE (file));
+		
+		delegate = ghex_save_delegate_new (doc, file);
+
+		pop_changes_dialog_add_delegate (dialog, POP_SAVE_DELEGATE(delegate));
+	}
+
+	dex_await_boolean (pop_changes_dialog_run_future (dialog, GTK_WIDGET(self)), &error);
+
+	if (error)
+	{
+		if (g_error_matches (error, DEX_ERROR, DEX_ERROR_FIBER_CANCELLED) || g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+		{
+			return dex_future_new_true ();
+		}
+		else
+		{
+			ghex_display_dialog (GTK_WINDOW(self), error->message);
+
+			return dex_future_new_for_error (g_steal_pointer (&error));
+		}
+	}
+
+	gtk_window_destroy (GTK_WINDOW(self));
+
+	return dex_future_new_true ();
+}
+
+/* Use close_request to check unsaved, etc; use destroy() to force-close */
+
+static gboolean
+ghex_application_window_close_request (GtkWindow *window)
+{
+	GHexApplicationWindow *self = GHEX_APPLICATION_WINDOW(window);
+	g_autoptr(GPtrArray) unsaved = get_unsaved_documents (self);
+	g_autoptr(PopHash) hash = NULL;
+
+	if (! unsaved)
+		return GTK_WINDOW_CLASS(ghex_application_window_parent_class)->close_request (window);
+
+	hash = pop_hash_new (
+			"self",		g_object_ref (self),		g_object_unref,
+			"unsaved",	g_ptr_array_ref (unsaved),	g_ptr_array_unref,
+			NULL);
+
+	dex_future_disown (dex_scheduler_spawn (NULL, 0, close_all_tabs_confirmation_fiber, g_steal_pointer (&hash), pop_hash_unref));
+
+	return GDK_EVENT_STOP;
 }
 
 static void
