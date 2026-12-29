@@ -69,6 +69,7 @@ enum {
 	FILE_SAVE_STARTED,
 	FILE_SAVED,
 	FILE_READ_STARTED,
+	FILE_READ_ERROR,
 	FILE_LOADED,
 	LAST_SIGNAL
 };
@@ -835,6 +836,23 @@ hex_document_class_init (HexDocumentClass *klass)
 				0);
 
 	/**
+	 * HexDocument::file-read-error:
+	 * @self: the document that received the signal
+	 * @error: the error indicating why the file read failed
+	 *
+	 * Emitted when a file-read operation fails.
+	 */
+	hex_signals[FILE_READ_ERROR] =
+		g_signal_new_class_handler ("file-read-error",
+				G_OBJECT_CLASS_TYPE (gobject_class),
+				G_SIGNAL_RUN_FIRST,
+				NULL,
+				NULL, NULL, NULL,
+				G_TYPE_NONE,
+				1,
+				G_TYPE_ERROR);
+
+	/**
 	 * HexDocument::file-loaded:
 	 *
 	 * Emitted when a file is finished loading.
@@ -1280,7 +1298,11 @@ document_read_fiber (gpointer user_data)
 	future = dex_thread_spawn ("[document-read]", document_read_thread, g_object_ref (doc), g_object_unref);
 
 	if (! dex_await_boolean (g_steal_pointer (&future), &error))
+	{
+		g_signal_emit (doc, hex_signals[FILE_READ_ERROR], 0, error);
+
 		return dex_future_new_for_error (g_steal_pointer (&error));
+	}
 
 	/* Initialize data for new doc */
 
