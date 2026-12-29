@@ -52,10 +52,10 @@ ghex_display_dialog (GtkWindow *parent, const char *msg)
 char *
 common_get_ui_basename (HexDocument *doc)
 {
-	char *retval = NULL;
-	GFile *gfile = NULL;
-	GFileInfo *info = NULL;
-	GError *local_error = NULL;
+	g_autofree char *retval = NULL;
+	g_autoptr(GFile) gfile = NULL;
+	g_autoptr(GFileInfo) info = NULL;
+	g_autoptr(GError) local_error = NULL;
 
 	g_return_val_if_fail (HEX_IS_DOCUMENT (doc), NULL);
 
@@ -67,18 +67,14 @@ common_get_ui_basename (HexDocument *doc)
 	info = g_file_query_info (gfile, G_FILE_ATTRIBUTE_STANDARD_DISPLAY_NAME,
 			G_FILE_QUERY_INFO_NONE, NULL, &local_error);
 
-	if (local_error)
+	if (!info)
 	{
 		g_debug ("%s: Returning null due to error: %s",
 				__func__, local_error->message);
-		g_assert (!retval);
-		goto out;
+		return NULL;
 	}
 
 	retval = g_strdup (g_file_info_get_display_name (info));
 
-out:
-	g_clear_error (&local_error);
-	g_object_unref (info);
 	return retval;
 }
