@@ -22,10 +22,17 @@
                     "-Ddevelopment=true",
                     "-Ddirect-buffer-backend=false"
             ],
-            "sources": [{
-                "type": "git",
-                "url": "https://gitlab.gnome.org/GNOME/ghex.git"
-            }]
+            "sources": [
+                {
+                    "type": "git",
+                    "url": "https://gitlab.gnome.org/GNOME/ghex.git"
+                },
+                {
+                    "type": "git",
+                    "url": "https://gitlab.gnome.org/LARathbone/libpoprocks.git",
+                    "dest": "subprojects/libpoprocks"
+                }
+            ]
         }
     ]
 }
